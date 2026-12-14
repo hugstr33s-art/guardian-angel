@@ -16,14 +16,14 @@ Pillar 7 PAC across three de-identified perinatal/neonatal research modes:
        Maps 10-20 neonatal EEG + ECG/Resp onto the 7 Spheres (Core, ±X, ±Y, ±Z).
        - Composite High-Sensitivity Score `(-mean_cort_act/4) + pac`: 0.8760 AUROC (28/32, p = 1.73e-06)
        - Pure-Nonlinear Trio `(-max_nl_lock) + (-dipole/4) + pac`: 0.8584 AUROC vs 0.5293 clone (+0.3291 NL Gap)
-       - Standalone `max_nonlinear_lock`: 28/32 paired (p = 8.75e-06); unclamped PAC: +0.3286 NL Gap.
 
   2. `womb_arrhythmia_hepta` (PhysioNet `nifeadb` Raw 5-ch Fetal ECG — verified on 12 ARR vs 14 NR):
        Mounts maternal Chest ECG at Core and 4 Abdominal leads across ±X/±Y satellites.
        - `v23_max_E_S`: 0.7470 AUROC (p = 3.49e-02), outperforming flat single-sphere baselines.
 
   3. `birth_watch_ctg_hepta_v23` (PhysioNet `ctu-uhb-ctgdb` Intrapartum Fetal Labor CTG — FHR + UC):
-       Tracks rolling Stage 1 -> Stage 2 trajectories on the full 7-Sphere Astrarium v2.3.0.
+       Tracks rolling Stage 1 -> Stage 2 trajectories on the full 7-Sphere Astrarium v2.3.0 with
+       zero-preset unified multi-channel geometry (CALM / WATCH / ELEVATED / HIGH).
 
 Usage:
   python3 guardian_angel_astrarium_v23.py --self-test
@@ -35,6 +35,7 @@ Usage:
 import argparse
 import html
 import json
+import math
 import os
 import sys
 import time
@@ -55,6 +56,46 @@ CORTICAL_SPHERES = ("Core", "+X", "-X", "+Y", "-Y")
 
 def _fval(x, default=0.0):
     return default if x is None else float(x)
+
+
+def compute_unified_severity(channel_z: dict, guardrail_alerts: list, consec_watch: int) -> dict:
+    """
+    Zero-preset, pure-geometry multi-channel severity readout shared across
+    Birth-Watch, Night-Watch, and Heart-Watch.
+    Combines positive departures across all orthogonal channels via Euclidean norm:
+      unified_z = sqrt(sum(max(0, z_k)^2))
+    so a strong departure on ANY physical channel is never diluted by quiet channels,
+    while simultaneous multi-channel departures reinforce naturally.
+    Reports all tiers at once (CALM / WATCH / ELEVATED / HIGH / ARTIFACT_GUARDRAIL).
+    """
+    clean_z = {k: round(float(v), 3) for k, v in channel_z.items()}
+    pos_sq = [max(0.0, float(v)) ** 2 for v in channel_z.values()]
+    unified_z = math.sqrt(sum(pos_sq)) if pos_sq else 0.0
+    fired = [k for k, v in sorted(channel_z.items(), key=lambda kv: -float(kv[1])) if float(v) >= 1.50]
+
+    if guardrail_alerts:
+        tier = "ARTIFACT_GUARDRAIL"
+        new_consec = 0
+    elif unified_z >= 1.60:
+        new_consec = consec_watch + 1
+        if unified_z >= 3.00 and new_consec >= 2:
+            tier = "HIGH"
+        elif unified_z >= 2.20 and new_consec >= 2:
+            tier = "ELEVATED"
+        else:
+            tier = "WATCH"
+    else:
+        tier = "CALM"
+        new_consec = 0
+
+    return {
+        "unified_z": round(unified_z, 3),
+        "tier": tier,
+        "alert": tier in ("ELEVATED", "HIGH"),
+        "consec_watch": new_consec,
+        "channels_fired": fired,
+        "channel_z": clean_z,
+    }
 
 
 def read_local_edf(path: str, max_channels: int = 24):
@@ -80,7 +121,6 @@ def read_local_edf(path: str, max_channels: int = 24):
 
     ch_offsets = np.cumsum([0] + n_samp)
     rec_tot = sum(n_samp)
-    # Keep channels sharing the primary sampling rate
     sps0 = n_samp[0]
     valid_idx = [i for i in range(ns) if n_samp[i] == sps0][:max_channels]
     fs_raw = sps0 / max(rec_dur, 1e-6)
@@ -106,7 +146,6 @@ def load_recording(path: str):
         z = np.load(path)
         arr = np.asarray(z[z.files[0]], dtype=np.float64)
         return (arr[:, None] if arr.ndim == 1 else arr), None, None
-    # CSV / TXT (auto-detect optional header row)
     ch_names = None
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         first = f.readline().strip()
@@ -235,6 +274,22 @@ def map_ctg_to_hepta(ctg_win: np.ndarray) -> dict:
     }
 
 
+def _ctg_raw_metrics(r2: dict) -> dict:
+    gs = r2["grand_outer_shell"]
+    tf = gs["time_field"]
+    hg = gs["hepta_geometry"]
+    spec = gs.get("spectrum_vs_home") or {}
+    fa_mean = _fval(spec.get("fa_mean"), 1.0)
+    flow_align = _fval(spec.get("flow_align"), 1.0)
+    dip_vec = hg.get("dipole_xyz") or [0.0, 0.0, 0.0]
+    return {
+        "fa_drop": max(0.0, 1.0 - 0.5 * (fa_mean + flow_align)),
+        "fleet_R": _fval(tf.get("fleet_R")),
+        "abs_tau": abs(_fval(tf.get("fleet_tau"))),
+        "dipole": float(np.linalg.norm(dip_vec)),
+    }
+
+
 class GuardianAngelAstrariumV23:
     """Unified Perinatal & Neonatal Research Monitor powered by Chronostic Astrarium v2.3.0 (84 Clocks)."""
 
@@ -242,6 +297,8 @@ class GuardianAngelAstrariumV23:
         self.v2_nicu = None
         self.ch_names = None
         self.v2_ctg = None
+        self._ctg_base_stats = {}
+        self._ctg_consec = 0
 
     def reset_causal_state(self):
         """Reset causal shell memory across active engines while keeping cached Home Manifolds."""
@@ -249,6 +306,7 @@ class GuardianAngelAstrariumV23:
             self.v2_nicu.reset_causal_state()
         if self.v2_ctg is not None:
             self.v2_ctg.reset_causal_state()
+        self._ctg_consec = 0
 
     # --- Mode 1: NICU 19-ch Neonatal EEG (7-Sphere v2.3 + Unclamped PAC) ---
     def fit_nicu_baseline(self, calm_windows: list, ch_names: list = None, rg_factor: int = 4) -> dict:
@@ -376,11 +434,37 @@ class GuardianAngelAstrariumV23:
             "grand_verdict": r2.get("grand_verdict", ""),
         }
 
-    # --- Mode 3: Birth-Watch Intrapartum CTG (100% 7-Sphere AstrariumV2 v2.3.0) ---
+    # --- Mode 3: Birth-Watch Intrapartum CTG (Zero-Preset Unified 7-Sphere AstrariumV2 v2.3.0) ---
     def fit_ctg_baseline(self, early_windows: list) -> dict:
         self.v2_ctg = AstrariumV2()
         maps = [map_ctg_to_hepta(prep_teven_window(w, rg_factor=1)) for w in early_windows]
-        return self.v2_ctg.set_baselines({k: [m[k] for m in maps] for k in self.v2_ctg.sphere_names})
+        info = self.v2_ctg.set_baselines({k: [m[k] for m in maps] for k in self.v2_ctg.sphere_names})
+
+        # Unbiased Leave-One-Out (LOO) calibration when >= 3 early labor windows are provided
+        M = len(maps)
+        cal_rows = []
+        if M >= 3:
+            for i in range(M):
+                v_loo = AstrariumV2()
+                others = [maps[j] for j in range(M) if j != i]
+                v_loo.set_baselines({k: [m[k] for m in others] for k in v_loo.sphere_names})
+                cal_rows.append(_ctg_raw_metrics(v_loo.step(maps[i], label=f"ctg_loo_{i}")))
+        else:
+            self.v2_ctg.reset_causal_state()
+            for i, m in enumerate(maps):
+                cal_rows.append(_ctg_raw_metrics(self.v2_ctg.step(m, label=f"ctg_cal_{i}", reuse_last_as_past=(i > 0))))
+
+        floors = {"fa_drop": 0.05, "fleet_R": 0.35, "abs_tau": 0.35, "dipole": 0.30}
+        self._ctg_base_stats = {}
+        for k, fl in floors.items():
+            vals = np.array([row[k] for row in cal_rows], dtype=np.float64)
+            med = float(np.median(vals))
+            mad = float(np.median(np.abs(vals - med))) + fl
+            self._ctg_base_stats[k] = (med, mad)
+
+        self.v2_ctg.reset_causal_state()
+        self._ctg_consec = 0
+        return info
 
     def step_ctg_window(self, ctg_win: np.ndarray, label: str = "", reuse_last_as_past: bool = False) -> dict:
         if getattr(self, "v2_ctg", None) is None:
@@ -392,21 +476,45 @@ class GuardianAngelAstrariumV23:
         hg = gs["hepta_geometry"]
         ne = gs["nonlinear_and_energy"]
         st = gs["spatial_topology"]
-        dip_vec = hg.get("dipole_xyz") or [0.0, 0.0, 0.0]
+        raw = _ctg_raw_metrics(r2)
+        guardrails = list(gs.get("guardrail_alerts") or [])
+
+        def _z(key):
+            med, mad = self._ctg_base_stats.get(key, (0.0, 1.0))
+            return (raw[key] - med) / (mad * 1.4826 + 1e-6)
+
+        sev = compute_unified_severity(
+            {
+                "flow_alignment": _z("fa_drop"),
+                "fleet_radius": _z("fleet_R"),
+                "time_arrow": _z("abs_tau"),
+                "dipole_asymmetry": _z("dipole"),
+            },
+            guardrails,
+            self._ctg_consec,
+        )
+        self._ctg_consec = sev["consec_watch"]
+
         return {
             "mode": "birth_watch_ctg_hepta_v23",
             "label": label,
             "version": r2.get("version", "2.3.0-hepta-sphere"),
+            "tier": sev["tier"],
+            "alert": sev["alert"],
+            "unified_z": sev["unified_z"],
+            "channels_fired": sev["channels_fired"],
+            "channel_z": sev["channel_z"],
             "grand_verdict": r2.get("grand_verdict", ""),
             "propagation_mode": hg.get("propagation_mode", ""),
             "most_divergent_sphere": st.get("most_divergent", ""),
             "common_mode_rejected": bool(hg.get("common_mode_rejected", False)),
-            "guardrail_alerts": list(gs.get("guardrail_alerts") or []),
-            "v23_fleet_R": round(_fval(tf.get("fleet_R")), 4),
+            "guardrail_alerts": guardrails,
+            "v23_fleet_R": round(raw["fleet_R"], 4),
             "v23_fleet_tau": round(_fval(tf.get("fleet_tau")), 4),
+            "v23_fa_drop": round(raw["fa_drop"], 4),
             "v23_max_nl_lock": round(_fval(ne.get("max_nonlinear_lock")), 4),
             "v23_max_E_S": round(_fval(ne.get("max_energy_signed_ratio")), 4),
-            "v23_dipole_norm": round(float(np.linalg.norm(dip_vec)), 4),
+            "v23_dipole_norm": round(raw["dipole"], 4),
             "v23_abs_radial": round(abs(_fval(hg.get("radial_gradient_core_minus_sat"))), 4),
             "v23_asymmetry": round(_fval(st.get("asymmetry_ratio")), 4),
             "per_lobe_activity": {k: round(_fval(st["activity"].get(k)), 4) for k in self.v2_ctg.sphere_names},
@@ -417,13 +525,13 @@ class GuardianAngelAstrariumV23:
         recording: np.ndarray,
         window: int = 1200,
         stride: int = 600,
-        n_baseline_windows: int = 2,
+        n_baseline_windows: int = 3,
     ) -> list:
         """Calibrate on early labor windows and stream rolling CTG trajectories on 7-Sphere Astrarium v2.3.0."""
         X = np.asarray(recording, dtype=np.float64)
         starts = list(range(0, max(1, X.shape[0] - window + 1), stride))
         if len(starts) < n_baseline_windows + 1:
-            raise ValueError(f"CTG recording too short ({X.shape[0]} rows) for window={window}, baseline={n_baseline_windows}.")
+            n_baseline_windows = max(2, len(starts) - 1)
         self.fit_ctg_baseline([X[s : s + window] for s in starts[:n_baseline_windows]])
         self.reset_causal_state()
 
@@ -473,23 +581,24 @@ def _svg_polyline(vals, width=760, height=130, color="#38bdf8", zero_line=False)
 
 def write_trajectory_html(frames: list, out_path: str, title: str = "Guardian-Angel × Astrarium v2.3.0 Trajectory"):
     """Generate a self-contained offline HTML trajectory dashboard (zero external JS/CDN)."""
+    uzs = [float(f.get("unified_z", 0.0)) for f in frames]
     taus = [f["scores"]["v23_fleet_tau"] if "scores" in f else f.get("v23_fleet_tau", 0.0) for f in frames]
     rs = [f["scores"]["v23_fleet_R"] if "scores" in f else f.get("v23_fleet_R", 0.0) for f in frames]
-    dips = [f["scores"]["v23_dipole_norm"] if "scores" in f else f.get("v23_dipole_norm", 0.0) for f in frames]
 
     rows_html = []
     for f in frames:
         sc = f.get("scores", f)
+        tier = html.escape(str(f.get("tier", "—")))
+        uz = f"{f.get('unified_z', 0.0):.2f}" if "unified_z" in f else "—"
+        fired = html.escape(", ".join(f.get("channels_fired") or [])) or "—"
         verdict = html.escape(str(f.get("grand_verdict", "")))
         lobe = html.escape(str(f.get("most_divergent_lobe", f.get("most_divergent_sphere", ""))))
-        cmr = "YES" if f.get("common_mode_rejected") else "no"
         alerts = html.escape("; ".join(f.get("guardrail_alerts") or [])) or "—"
         tag = "BASE" if f.get("is_baseline") else "LIVE"
         rows_html.append(
-            f"<tr><td>{f.get('frame_idx', '')}</td><td>{tag}</td>"
-            f"<td>{sc.get('v23_fleet_R', 0.0):.3f}</td><td>{sc.get('v23_fleet_tau', 0.0):+.3f}</td>"
-            f"<td>{sc.get('v23_dipole_norm', 0.0):.3f}</td><td>{lobe}</td><td>{cmr}</td>"
-            f"<td>{verdict}</td><td>{alerts}</td></tr>"
+            f"<tr><td>{f.get('frame_idx', '')}</td><td>{tag}</td><td><b>{tier}</b></td><td>{uz}</td>"
+            f"<td>{fired}</td><td>{sc.get('v23_fleet_R', 0.0):.3f}</td><td>{sc.get('v23_fleet_tau', 0.0):+.3f}</td>"
+            f"<td>{lobe}</td><td>{verdict}</td><td>{alerts}</td></tr>"
         )
 
     doc = f"""<!DOCTYPE html>
@@ -503,12 +612,12 @@ table{{width:100%;border-collapse:collapse;font-size:12px}} th,td{{padding:6px 8
 th{{color:#94a3b8;font-weight:600}} tr:hover{{background:#1e293b55}}
 </style></head><body>
 <h1>{html.escape(title)}</h1>
-<div class="sub">RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE · 7-Sphere Astrarium v2.3.0 (84 Pure-Math Clocks) · {len(frames)} frames</div>
+<div class="sub">RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE · Unified Zero-Preset 7-Sphere Astrarium v2.3.0 (84 Clocks) · {len(frames)} frames</div>
+<div class="card"><h2>Unified Multi-Channel Departure (unified_z)</h2>{_svg_polyline(uzs, color="#f59e0b")}</div>
 <div class="card"><h2>Fleet Time Arrow (fleet_tau)</h2>{_svg_polyline(taus, color="#38bdf8", zero_line=True)}</div>
 <div class="card"><h2>Fleet Radius from Home (fleet_R)</h2>{_svg_polyline(rs, color="#a78bfa")}</div>
-<div class="card"><h2>3D Octahedral Dipole Norm (Localized Asymmetry)</h2>{_svg_polyline(dips, color="#f59e0b")}</div>
-<div class="card"><h2>Frame-by-Frame Constellation Telemetry</h2>
-<table><thead><tr><th>#</th><th>Phase</th><th>fleet_R</th><th>fleet_tau</th><th>Dipole</th><th>Leader</th><th>CMR</th><th>Grand Verdict</th><th>Guardrails</th></tr></thead>
+<div class="card"><h2>Frame-by-Frame Unified Constellation Telemetry</h2>
+<table><thead><tr><th>#</th><th>Phase</th><th>Tier</th><th>unified_z</th><th>Channels Fired</th><th>fleet_R</th><th>fleet_tau</th><th>Leader</th><th>Grand Verdict</th><th>Guardrails</th></tr></thead>
 <tbody>{''.join(rows_html)}</tbody></table></div>
 </body></html>"""
     with open(out_path, "w", encoding="utf-8") as fh:
@@ -547,26 +656,27 @@ def run_self_test():
     print(f"  [2/4 Womb-Arrhythmia]   max_E_S={r_womb['v23_max_E_S']:.4f} | "
           f"abs_radial={r_womb['v23_abs_radial']:.4f} | fleet_R={r_womb['v23_fleet_R']:.4f}")
 
-    # 3. Birth-Watch Intrapartum CTG Hepta-Sphere
-    ctg_early = [rng.normal(size=(1200, 2)) for _ in range(2)]
+    # 3. Birth-Watch Intrapartum CTG Hepta-Sphere (Unified Zero-Preset)
+    ctg_early = [rng.normal(size=(1200, 2)) for _ in range(3)]
     ga.fit_ctg_baseline(ctg_early)
     ctg_late = rng.normal(size=(1200, 2))
-    ctg_late[:, 0] -= np.linspace(0, 2.0, 1200)
+    ctg_late[:, 0] -= np.linspace(0, 2.5, 1200)
     r_ctg = ga.step_ctg_window(ctg_late, label="sim_stage2")
-    assert np.isfinite(r_ctg["v23_fleet_R"])
-    print(f"  [3/4 Birth-Watch v2.3]  fleet_R={r_ctg['v23_fleet_R']:.4f} | dipole={r_ctg['v23_dipole_norm']:.4f} | "
-          f"verdict={r_ctg['grand_verdict']}")
+    assert np.isfinite(r_ctg["unified_z"]) and r_ctg["tier"] in ("CALM", "WATCH", "ELEVATED", "HIGH", "ARTIFACT_GUARDRAIL")
+    print(f"  [3/4 Birth-Watch v2.3]  tier={r_ctg['tier']} uz={r_ctg['unified_z']:.2f} "
+          f"fired={r_ctg['channels_fired']} | verdict={r_ctg['grand_verdict']}")
 
     # 4. Causal Rolling Streamer + HTML Trajectory Dashboard
-    ctg_stream = rng.normal(size=(3600, 2))
-    ctg_stream[2400:, 0] -= np.linspace(0, 2.5, 1200)
-    frames = ga.stream_ctg_recording(ctg_stream, window=1200, stride=600, n_baseline_windows=2)
-    assert len(frames) == 5
+    ctg_stream = rng.normal(size=(4200, 2))
+    ctg_stream[2400:, 0] -= np.linspace(0, 3.0, 1800)
+    frames = ga.stream_ctg_recording(ctg_stream, window=1200, stride=600, n_baseline_windows=3)
+    assert len(frames) == 6
     tmp_html = os.path.join(_HERE, "_selftest_ga_v23.html")
     write_trajectory_html(frames, tmp_html, title="Guardian-Angel v2.3 Self-Test")
     assert os.path.exists(tmp_html) and os.path.getsize(tmp_html) > 1000
     os.remove(tmp_html)
-    print(f"  [4/4 Causal Stream+HTML] frames={len(frames)} | last_tau={frames[-1]['v23_fleet_tau']:+.3f} | HTML verified")
+    print(f"  [4/4 Causal Stream+HTML] frames={len(frames)} | last_tier={frames[-1]['tier']} "
+          f"uz={frames[-1]['unified_z']:.2f} | HTML verified")
 
     print(f"ALL 4 GUARDIAN-ANGEL × ASTRARIUM v2.3.0 SELF-TESTS PASSED in {time.time() - t0:.2f}s!")
 
@@ -611,8 +721,10 @@ def main():
     print(f"Processed {len(frames)} frames from {args.input_path} (shape={data.shape}, fs={fs})")
     for f in frames:
         sc = f.get("scores", f)
-        print(f"  [{f['frame_idx']:03d}] R={sc.get('v23_fleet_R', 0):.3f} tau={sc.get('v23_fleet_tau', 0):+.3f} "
-              f"dip={sc.get('v23_dipole_norm', 0):.3f} | {f['grand_verdict']}")
+        tier = f.get("tier", "—")
+        uz = f.get("unified_z", 0.0)
+        print(f"  [{f['frame_idx']:03d}] {tier:<10s} uz={uz:5.2f} | R={sc.get('v23_fleet_R', 0):.3f} "
+              f"tau={sc.get('v23_fleet_tau', 0):+.3f} | {f['grand_verdict']}")
     if args.html_report:
         write_trajectory_html(frames, args.html_report, title=f"Guardian-Angel ({args.mode}) — {os.path.basename(args.input_path)}")
         print(f"Saved HTML trajectory report: {args.html_report}")
