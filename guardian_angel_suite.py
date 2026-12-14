@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel Unified Suite Launcher (Astrarium v2.3.0 — 84 Clocks)
+Guardian-Angel v1.0.0 Unified Suite Launcher (Powered by Astrarium v2.3.0 — 84 Clocks)
 Single entrypoint to list, self-test, or launch any Guardian-Angel research monitor.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 
+VERSION = "1.0.0"
+ENGINE_VERSION = "2.3.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -26,20 +28,25 @@ MONITORS = {
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel Unified Research Suite Launcher (Astrarium v2.3.0)")
+    ap = argparse.ArgumentParser(description=f"Guardian-Angel v{VERSION} Unified Research Suite Launcher (Astrarium v{ENGINE_VERSION})")
+    ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite and engine versions")
     ap.add_argument("--list", action="store_true", help="List all available monitors")
     ap.add_argument("--self-test-all", action="store_true", help="Run full 9/9 suite self-test")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Monitor to launch")
     args, extra = ap.parse_known_args()
 
+    if args.version:
+        print(f"Guardian-Angel v{VERSION} (Powered by Chronostic Astrarium v{ENGINE_VERSION})")
+        return
+
     if args.list or (not args.monitor and not args.self_test_all):
-        print("Guardian-Angel × Astrarium v2.3.0 Research Suite (RESEARCH PROTOTYPES ONLY):")
+        print(f"Guardian-Angel v{VERSION} × Astrarium v{ENGINE_VERSION} Research Suite (RESEARCH PROTOTYPES ONLY):")
         for k, (desc, _) in MONITORS.items():
             print(f"  --monitor {k:<7s} : {desc}")
         print("\nExamples:")
         print("  python guardian_angel_suite.py --self-test-all")
         print("  python guardian_angel_suite.py --monitor birth --csv labor_ctg.csv --html-report bw.html")
-        print("  python guardian_angel_suite.py --monitor breath --self-test")
+        print("  python guardian_angel_suite.py --monitor meta --self-test")
         return
 
     env = os.environ.copy()

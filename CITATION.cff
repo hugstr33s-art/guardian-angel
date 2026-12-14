@@ -1,8 +1,8 @@
 cff-version: 1.2.0
-title: "Guardian-Angel Research Suite (Astrarium v2.3.0 Sealed-Binary Edition + Watchmaker v9.2 Subtools)"
+title: "Guardian-Angel v1.0.0 Research Suite (Biomedical Focus Build of Chronostic Astrarium v2.3.0 + Watchmaker v9.2)"
 message: "If you use the Guardian-Angel Research Suite in your work, please cite this repository."
 type: software
-version: "2.3.0"
+version: "1.0.0"
 date-released: "2026-12-14"
 authors:
   - family-names: Kelley
