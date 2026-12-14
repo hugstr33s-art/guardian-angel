@@ -9,10 +9,12 @@ Dedicated repository for **Guardian-Angel** and all perinatal, neonatal, pediatr
 
 | Component | Path | Engine | Focus |
 | :--- | :--- | :--- | :--- |
-| **Guardian-Angel v2.3** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (`.so`/`.pyd`) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Labor CTG |
+| **Guardian-Angel v2.3** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (`.so`/`.pyd`) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Labor CTG + EDF/CSV/NPY CLI, causal streaming & offline HTML dashboard |
+| **Night-Watch v0.4 (Astrarium v2.3)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, EDF/CSV/NPY streaming & HTML export |
+| **Heart-Watch v0.2 (Astrarium v2.3)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, flow-alignment drop & guardrail alerts (flatline/DC-step/gain-drift) |
 | **Guardian-Angel v0.4 (Open-Source)** | `subtools/guardian_angel_open_source/` | Watchmaker v9.2 | Rolling labor trajectory, multi-clone falsification, batch evaluator, HTML trajectory & benchmark reproducer |
-| **Pediatric Night-Watch** | `subtools/nightwatch_pediatric/` | Watchmaker v9.2 | CHB-MIT pediatric epilepsy research monitor + Pass 330 14-child HTML report |
-| **Cardiac Heart-Watch** | `subtools/heartwatch_cardiac/` | Watchmaker v9.2 | Cardiac arrhythmia / HRV irreversibility research monitor |
+| **Night-Watch Classic v0.3 & Heart-Watch Classic v0.1** | `subtools/nightwatch_pediatric/`, `subtools/heartwatch_cardiac/` | Watchmaker v9.2 | Classic single-clock Face 8 O(1) baselines + Pass 330 14-child HTML report |
+| **Unified Self-Test Suite** | `run_all_self_tests.py` | Full Suite (6/6) | One-command live verification of all Astrarium v2.3.0 and Watchmaker v9.2 monitors |
 | **Sealed v2.3.0 Binaries** | `binaries/linux-py311/`, `binaries/windows-py312/` | Nuitka native C extensions | Out-of-the-box Linux py311 `.so` & Windows py312 `.pyd` (zero raw core source) |
 
 ## Quickstart
@@ -21,11 +23,13 @@ git clone https://github.com/hugstr33s-art/guardian-angel.git
 cd guardian-angel
 pip install -r requirements.txt
 
-# 1. Run Guardian-Angel v2.3 (AstrariumV2 7-Sphere compiled binary) self-test
-python guardian_angel_astrarium_v23.py --self-test
+# 1. Verify the entire 6-tool Guardian-Angel suite in one command
+python run_all_self_tests.py
 
-# 2. Run Guardian-Angel v0.4 (Watchmaker v9.2 open-source toolkit) self-test
-python subtools/guardian_angel_open_source/watchmaker_guardian_angel_v04.py --self-test
+# 2. Stream a real recording and export an offline HTML trajectory dashboard
+python guardian_angel_astrarium_v23.py --mode nicu --edf recording.edf --html-report nicu_report.html
+python subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py --edf child.edf --mode balanced --html-report nw_report.html
+python subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py --csv ecg_2lead.csv --mode balanced --html-report hw_report.html
 ```
 
 ## Verified Public-Cohort Benchmarks (`AstrariumV2` v2.3.0)
