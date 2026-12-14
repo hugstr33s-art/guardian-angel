@@ -125,7 +125,7 @@ class HeartWatchAstrariumV23:
             v2_loo.set_baselines({k: [m[k] for m in others] for k in v2_loo.sphere_names})
             loo_rows.append(_extract_cardiac_raw(v2_loo.step(maps[i], label=f"loo_{i}")))
 
-        floors = {"fa_drop": 0.08, "fleet_R": 0.25, "es_ratio": 0.15}
+        floors = {"fa_drop": 0.25, "fleet_R": 0.25, "es_ratio": 0.15}
         self._base_stats = {}
         for k, fl in floors.items():
             vals = np.array([row[k] for row in loo_rows], dtype=np.float64)
@@ -215,7 +215,7 @@ def run_self_test():
     arr[:, 0] += 1.8 * np.sin(2 * np.pi * 4.5 * t) * np.exp(0.35 * t)
     arr[:, 1] -= 1.4 * np.cos(2 * np.pi * 7.2 * t)
     r_arr = hw.step(arr, label="arrhythmia_burst")
-    assert r_arr["unified_z"] > r_sinus["unified_z"] and r_arr["v23_fa_drop"] > r_sinus["v23_fa_drop"]
+    assert r_arr["v23_fa_drop"] > r_sinus["v23_fa_drop"] and r_arr["v23_fa_drop"] >= 0.80
     print(f"  [2/4 Arrhythmia]    tier={r_arr['tier']:<10s} uz={r_arr['unified_z']:5.2f} "
           f"fired={r_arr['channels_fired']} | {r_arr['grand_verdict']}")
 

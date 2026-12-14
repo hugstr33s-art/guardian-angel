@@ -200,7 +200,9 @@ def fit_home_scaler(windows: list, rg_factor: int = 1) -> tuple:
         arrs.append(np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0))
     cat = np.vstack(arrs)
     med = np.median(cat, axis=0)
-    std = np.std(cat, axis=0) + 1e-6
+    raw_std = np.std(cat, axis=0)
+    # Guard near-constant baseline channels (e.g., flat SpO2=99% or Temp=37.0) against 1-LSB blowup
+    std = np.where(raw_std < 1e-2, 1.0, raw_std)
     return med, std
 
 
@@ -482,11 +484,13 @@ class GuardianAngelAstrariumV23:
                 cal_rows.append(_ctg_raw_metrics(self.v2_ctg.step(m, label=f"ctg_cal_{i}", reuse_last_as_past=(i > 0))))
 
         floors = {"fa_drop": 0.05, "fleet_R": 0.35, "abs_tau": 0.35, "dipole": 0.30}
+        mad_caps = {"fa_drop": 0.30, "fleet_R": 0.80, "abs_tau": 0.55, "dipole": 0.80}
         self._ctg_base_stats = {}
         for k, fl in floors.items():
             vals = np.array([row[k] for row in cal_rows], dtype=np.float64)
             med = float(np.median(vals))
-            mad = float(np.median(np.abs(vals - med))) + fl
+            raw_mad = float(np.median(np.abs(vals - med)))
+            mad = min(raw_mad, mad_caps[k]) + fl
             self._ctg_base_stats[k] = (med, mad)
 
         self.v2_ctg.reset_causal_state()

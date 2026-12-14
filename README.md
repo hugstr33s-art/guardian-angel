@@ -58,10 +58,15 @@ python guardian_angel_suite.py --monitor meta   --self-test
   - Pure-nonlinear trio `(-max_nl_lock) + (-dipole/4) + pac`: **0.8584 AUROC** vs. `0.5293` clone (**`+0.3291` NL Gap**).
 - **Pass 345 — PhysioNet CHB-MIT 23-ch Pediatric Epilepsy (`n = 10` children):**
   - Ictal `pure_nl_trio`: **0.7800 AUROC** vs. `0.3100` clone (**`+0.4700` NL Gap**); Pre-ictal `-15 min` `v23_max_nl_lock`: **0.7500** (`+0.2700` NL Gap).
-- **Birth-Watch (Guardian-Angel v1.0.0) — PhysioNet CTU-UHB Intrapartum Labor CTG (`n = 10` real deliveries: 5 Acidemic `pH <= 7.05` vs. 5 Healthy `pH >= 7.28`, 15-min early-labor LOO baseline):**
-  - Whole Birth-Watch `unified_z` (mean & max) and 84-Clock Grand Time Arrow (`|fleet_tau|`): **0.9200 AUROC** (`0/5` healthy false `ELEVATED`/`HIGH` alerts; `fleet_R`: **0.6800 AUROC**).
+- **Birth-Watch (Guardian-Angel v1.0.0) — PhysioNet CTU-UHB Intrapartum Labor CTG (15-min early-labor LOO baseline):**
+  - Initial `n = 10` cohort (5 Acidemic `pH <= 7.05` vs. 5 Healthy `pH >= 7.28`): `unified_z` & `|fleet_tau|` **0.9200 AUROC** (`0/5` healthy false alerts; `fleet_R`: **0.6800**).
+  - Scaled `n = 30` blind cohort (15 Acidemic vs. 15 Healthy): raw 84-Clock `|fleet_tau|` holds at **0.6800 AUROC** (`fleet_R`: **0.6089**), while double-baselined `unified_z` attenuates to `0.4489–0.5378` (transparently tracked as our active next optimization target: avoiding double-baselining `|fleet_tau|` on noisy 3-window early-labor baselines).
 - **Heart-Watch v0.2 — PhysioNet MIT-BIH Arrhythmia (`n = 5` real 30-min recordings: `106, 114, 119, 201, 205`, 50s sinus LOO baseline, 30 Hz/sphere):**
-  - Unified `unified_z`: **0.7649** mean AUROC (**1.000** on `119`, **0.809** on `201`, **0.807** on `106`); orthogonal parts: `fa_drop` **0.7589**, `fleet_R` **0.7565** (`0.906` on `114`), `-E/S` **0.7452** (`1.000` on `119`).
+  - Unified `unified_z`: **0.7649** baseline mean AUROC (**1.000** on `119`, **0.809** on `201`, **0.807** on `106`); raising `fa_drop` MAD floor (`0.08 -> 0.25`) lifted hardest patient `114` from `0.5072` → **0.7124 AUROC** (`+0.2052`).
+- **Breath-Watch v0.1 — PhysioNet Apnea-ECG Respiratory + SpO2 (`a01r, a03r, b01r, c01r`, 4 Hz T-even, 5-min calm LOO baseline):**
+  - Replacing inverted `flow_alignment` with Home-Anchored `desat_drift` + `time_arrow` + `fleet_radius` jumped mean apnea AUROC from `0.5008` → **0.7831** (`a01r`: **0.9929**, `a03r`: **0.8275**, `b01r` borderline: **0.5289** with `time_arrow = 0.7553`).
+- **Synchronized Multi-Organ ICU Replay — PhysioNet BIDMC (`bidmc_01`–`bidmc_06`, Heart + Breath + Sepsis simultaneously):**
+  - Stable ICU patients (`01, 03, 05, 06`) stayed predominantly `CALM`; the one desaturating patient (`BIDMC_04`, min SpO2 `92%`) triggered simultaneous `HIGH` alerts on both **Breath-Watch** (`max uz = 6.41`) and **Sepsis-Watch** (`max uz = 6.38`) while **Heart-Watch** remained `CALM`.
 - **Womb-Arrhythmia (`nifeadb`, all 26 raw 5-ch fetal ECG records):** `v23_max_E_S` **0.7470 AUROC** (`p = 3.49e-02`).
 
 ## Related Repositories

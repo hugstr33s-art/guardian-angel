@@ -160,11 +160,13 @@ class BreathWatchAstrariumV23:
             med, mad = self._base_stats.get(key, (0.0, 1.0))
             return (raw[key] - med) / (mad * 1.4826 + 1e-6)
 
+        # Home-anchored SpO2 desaturation drift (only fires on genuine downward drops below baseline)
+        desat_z = max(0.0, -float(np.percentile(W[:, 2], 15)) - 1.2) if W.shape[1] >= 3 else 0.0
         sev = compute_unified_severity(
             {
-                "flow_alignment": _z("fa_drop"),
-                "fleet_radius": _z("fleet_R"),
                 "time_arrow": _z("abs_tau"),
+                "fleet_radius": _z("fleet_R"),
+                "desat_drift": desat_z,
             },
             core_guardrails,
             self._consec_watch,
