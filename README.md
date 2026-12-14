@@ -1,24 +1,26 @@
 # Guardian-Angel Research Suite
 
-Dedicated repository for **Guardian-Angel** and all perinatal, neonatal, pediatric, and cardiac research monitor subtools — powered by **Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** compiled sealed binaries and **Watchmaker v9.2**.
+Dedicated repository for **Guardian-Angel** and all perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital research monitor subtools — powered by **Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** compiled sealed binaries and **Watchmaker v9.2**.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
-> All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, or patient care without formal clinical validation and regulatory approval.
+> All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
-## What's Included
+## What's Included (7 Astrarium v2.3.0 Monitors + Classic Watchmaker v9.2 Suite)
 
 | Component | Path | Engine | Focus |
 | :--- | :--- | :--- | :--- |
+| **Unified Suite Launcher** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis`) |
 | **Guardian-Angel v2.3 (NICU / Womb / Birth-Watch)** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Intrapartum CTG + EDF/CSV/NPY CLI, unified zero-preset tiers & offline HTML dashboard |
-| **Night-Watch v0.4 (Astrarium v2.3)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
-| **Heart-Watch v0.2 (Astrarium v2.3)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, unified tiers (`fa_drop`, `fleet_R`, `-E/S`) & Core-only artifact gating |
-| **Guardian-Angel v0.4 (Open-Source)** | `subtools/guardian_angel_open_source/` | Watchmaker v9.2 | Rolling labor trajectory, multi-clone falsification, batch evaluator, HTML trajectory & benchmark reproducer |
-| **Night-Watch Classic v0.3 & Heart-Watch Classic v0.1** | `subtools/nightwatch_pediatric/`, `subtools/heartwatch_cardiac/` | Watchmaker v9.2 | Classic single-clock Face 8 O(1) baselines + Pass 330 14-child HTML report |
-| **Unified Self-Test & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (6/6) | One-command live verification + zero-cross-talk integrated suite benchmark |
+| **Night-Watch v0.4 (Pediatric EEG)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
+| **Heart-Watch v0.2 (Cardiac ECG)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, unified tiers (`fa_drop`, `fleet_R`, `-E/S`) & Core-only artifact gating |
+| **Breath-Watch v0.1 (Respiratory & Apnea)** | `subtools/breathwatch_apnea/breathwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Airflow/Effort/SpO2 7-Sphere coupling for obstructive apnea paradox, Cheyne-Stokes periodic breathing & desaturation trajectories |
+| **Sepsis-Watch v0.1 (ICU Multi-Vital)** | `subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-Sphere multi-organ hemodynamic coupling (`HR`, `MAP`, `RR`, `SpO2`, `Temp`) identifying baroreflex/shock, hypoxic, or febrile uncoupling |
+| **Guardian-Angel v0.4 & Classic Subtools** | `subtools/guardian_angel_open_source/`, `nightwatch_pediatric/`, `heartwatch_cardiac/` | Watchmaker v9.2 | Open-source rolling labor trajectory, multi-clone falsification, Pass 330 14-child HTML report & classic Face 8 O(1) baselines |
+| **Verification & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (8/8) | One-command live verification of all 8 monitors + zero-cross-talk integrated suite benchmark |
 | **Sealed v2.3.0 Binaries** | `binaries/linux-py311/`, `binaries/windows-py312/` | Nuitka native C extensions | Out-of-the-box Linux py311 `.so` & Windows py312 `.pyd` (zero raw core source) |
 
 ## Unified Zero-Preset Severity Readout
-Birth-Watch (CTG), Night-Watch v0.4 (EEG), and Heart-Watch v0.2 (ECG) all report **all severity tiers simultaneously** on every frame using unbiased Leave-One-Out (LOO) baseline calibration—no preset switching required:
+Birth-Watch (CTG), Night-Watch v0.4 (EEG), Heart-Watch v0.2 (ECG), Breath-Watch v0.1 (Respiratory), and Sepsis-Watch v0.1 (ICU Multi-Vital) all report **all severity tiers simultaneously** on every frame using unbiased Leave-One-Out (LOO) baseline calibration—no preset switching required:
 - **`CALM`** (`unified_z < 1.60`): Within quiet baseline envelope.
 - **`WATCH`** (`unified_z >= 1.60`): Early single-frame departure; `channels_fired` names which physical channel(s) moved.
 - **`ELEVATED`** (`unified_z >= 2.20`, 2+ consecutive frames): Sustained multi-frame departure.
@@ -35,13 +37,16 @@ git clone https://github.com/hugstr33s-art/guardian-angel.git
 cd guardian-angel
 pip install -r requirements.txt
 
-# 1. Verify the entire 6-tool Guardian-Angel suite in one command
-python run_all_self_tests.py
+# 1. List all monitors or verify the entire 8/8 Guardian-Angel suite in one command
+python guardian_angel_suite.py --list
+python guardian_angel_suite.py --self-test-all
 
-# 2. Stream a real recording and export an offline HTML trajectory dashboard
-python guardian_angel_astrarium_v23.py --mode ctg --csv labor_ctg.csv --html-report birthwatch_report.html
-python subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py --edf child.edf --html-report nightwatch_report.html
-python subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py --csv ecg_2lead.csv --html-report heartwatch_report.html
+# 2. Launch any monitor on real EDF/CSV/NPY recordings with offline HTML dashboard export
+python guardian_angel_suite.py --monitor birth  --csv labor_ctg.csv  --html-report birthwatch.html
+python guardian_angel_suite.py --monitor night  --edf child.edf      --html-report nightwatch.html
+python guardian_angel_suite.py --monitor heart  --csv ecg_2lead.csv  --html-report heartwatch.html
+python guardian_angel_suite.py --monitor breath --csv resp_3ch.csv   --html-report breathwatch.html
+python guardian_angel_suite.py --monitor sepsis --csv icu_vitals.csv --html-report sepsiswatch.html
 ```
 
 ## Verified Public-Cohort Benchmarks (`AstrariumV2` v2.3.0, Strictly Causal, Zero Training)
