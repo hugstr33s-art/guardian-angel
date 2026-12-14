@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel Research Suite (8/8 Monitors).
+Unified Self-Test Runner for the Guardian-Angel Research Suite (9/9 Monitors).
 Verifies all Astrarium v2.3.0 (84-Clock) and classic Watchmaker v9.2 subtools live.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
@@ -19,6 +19,7 @@ TESTS = [
     ("Heart-Watch v0.2 × Astrarium v2.3.0 (84-Clock Cardiac ECG)", ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py", "--self-test"]),
     ("Breath-Watch v0.1 × Astrarium v2.3.0 (84-Clock Resp/Apnea)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py", "--self-test"]),
     ("Sepsis-Watch v0.1 × Astrarium v2.3.0 (84-Clock ICU Vitals)", ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py", "--self-test"]),
+    ("Hierarchical Meta-Supervisor (Tier-1 + Tier-2 Astrarium)",   ["guardian_angel_meta_supervisor.py", "--self-test"]),
     ("Guardian-Angel Open-Source v0.4 (Watchmaker v9.2)",          ["subtools/guardian_angel_open_source/watchmaker_guardian_angel_v04.py", "--self-test"]),
     ("Night-Watch Classic v0.3 (Watchmaker v9.2)",                 ["subtools/nightwatch_pediatric/watchmaker_nightwatch_v03.py", "--self-test"]),
     ("Heart-Watch Classic v0.1 (Watchmaker v9.2)",                 ["subtools/heartwatch_cardiac/watchmaker_heartwatch_v01.py", "--self-test"]),

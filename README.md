@@ -1,6 +1,6 @@
 # Guardian-Angel Research Suite
 
-Dedicated repository for **Guardian-Angel** and all perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital research monitor subtools — powered by **Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** compiled sealed binaries and **Watchmaker v9.2**.
+A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
@@ -9,14 +9,15 @@ Dedicated repository for **Guardian-Angel** and all perinatal, neonatal, pediatr
 
 | Component | Path | Engine | Focus |
 | :--- | :--- | :--- | :--- |
-| **Unified Suite Launcher** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis`) |
+| **Unified Suite Launcher** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis\|meta`) |
+| **Hierarchical Meta-Supervisor** | `guardian_angel_meta_supervisor.py` | Tier-2 `AstrariumV2` (84 Clocks) | Watches all 4 organ monitors simultaneously (420 total clocks) to separate isolated single-organ events from coupled multi-organ cascades |
 | **Guardian-Angel v2.3 (NICU / Womb / Birth-Watch)** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Intrapartum CTG + EDF/CSV/NPY CLI, unified zero-preset tiers & offline HTML dashboard |
 | **Night-Watch v0.4 (Pediatric EEG)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
 | **Heart-Watch v0.2 (Cardiac ECG)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, unified tiers (`fa_drop`, `fleet_R`, `-E/S`) & Core-only artifact gating |
 | **Breath-Watch v0.1 (Respiratory & Apnea)** | `subtools/breathwatch_apnea/breathwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Airflow/Effort/SpO2 7-Sphere coupling for obstructive apnea paradox, Cheyne-Stokes periodic breathing & desaturation trajectories |
 | **Sepsis-Watch v0.1 (ICU Multi-Vital)** | `subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-Sphere multi-organ hemodynamic coupling (`HR`, `MAP`, `RR`, `SpO2`, `Temp`) identifying baroreflex/shock, hypoxic, or febrile uncoupling |
 | **Guardian-Angel v0.4 & Classic Subtools** | `subtools/guardian_angel_open_source/`, `nightwatch_pediatric/`, `heartwatch_cardiac/` | Watchmaker v9.2 | Open-source rolling labor trajectory, multi-clone falsification, Pass 330 14-child HTML report & classic Face 8 O(1) baselines |
-| **Verification & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (8/8) | One-command live verification of all 8 monitors + zero-cross-talk integrated suite benchmark |
+| **Verification & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (9/9) | One-command live verification of all 9 monitors + zero-cross-talk integrated suite benchmark |
 | **Sealed v2.3.0 Binaries** | `binaries/linux-py311/`, `binaries/windows-py312/` | Nuitka native C extensions | Out-of-the-box Linux py311 `.so` & Windows py312 `.pyd` (zero raw core source) |
 
 ## Unified Zero-Preset Severity Readout
@@ -37,7 +38,7 @@ git clone https://github.com/hugstr33s-art/guardian-angel.git
 cd guardian-angel
 pip install -r requirements.txt
 
-# 1. List all monitors or verify the entire 8/8 Guardian-Angel suite in one command
+# 1. List all monitors or verify the entire 9/9 Guardian-Angel suite in one command
 python guardian_angel_suite.py --list
 python guardian_angel_suite.py --self-test-all
 

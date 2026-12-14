@@ -48,7 +48,8 @@ from guardian_angel_astrarium_v23 import (
     _teven_smooth,
     compute_unified_severity,
     load_recording,
-    prep_teven_window,
+    apply_home_scaler,
+    fit_home_scaler,
     write_trajectory_html,
 )
 
@@ -101,6 +102,8 @@ class SepsisWatchAstrariumV23:
         self.rg_factor = int(rg_factor)
         self.v2 = AstrariumV2()
         self._base_stats = {}
+        self._home_med = None
+        self._home_std = None
         self._consec_watch = 0
         self._step_idx = 0
 
@@ -112,7 +115,8 @@ class SepsisWatchAstrariumV23:
     def lock_baseline(self, stable_windows: list) -> dict:
         if len(stable_windows) < 3:
             raise ValueError("Provide at least 3 stable ICU vital windows for unbiased LOO calibration.")
-        maps = [map_icu_vitals_to_hepta(prep_teven_window(w, rg_factor=self.rg_factor)) for w in stable_windows]
+        self._home_med, self._home_std = fit_home_scaler(stable_windows, rg_factor=self.rg_factor)
+        maps = [map_icu_vitals_to_hepta(apply_home_scaler(w, self._home_med, self._home_std, rg_factor=self.rg_factor)) for w in stable_windows]
         info = self.v2.set_baselines({k: [m[k] for m in maps] for k in self.v2.sphere_names})
 
         loo_rows = []
@@ -136,7 +140,7 @@ class SepsisWatchAstrariumV23:
         return info
 
     def step(self, vitals_window: np.ndarray, label: str = "") -> dict:
-        W = prep_teven_window(vitals_window, rg_factor=self.rg_factor)
+        W = apply_home_scaler(vitals_window, self._home_med, self._home_std, rg_factor=self.rg_factor)
         r2 = self.v2.step(map_icu_vitals_to_hepta(W), label=label, reuse_last_as_past=(self._step_idx > 0))
         self._step_idx += 1
 
@@ -152,11 +156,13 @@ class SepsisWatchAstrariumV23:
             med, mad = self._base_stats.get(key, (0.0, 1.0))
             return (raw[key] - med) / (mad * 1.4826 + 1e-6)
 
+        level_drift_z = float(np.sqrt(np.mean(np.median(W, axis=0) ** 2)))
         sev = compute_unified_severity(
             {
                 "time_arrow": _z("abs_tau"),
                 "fleet_radius": _z("fleet_R"),
                 "flow_alignment": _z("fa_drop"),
+                "hemodynamic_drift": level_drift_z,
             },
             core_guardrails,
             self._consec_watch,

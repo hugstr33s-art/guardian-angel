@@ -46,7 +46,8 @@ from guardian_angel_astrarium_v23 import (
     _teven_smooth,
     compute_unified_severity,
     load_recording,
-    prep_teven_window,
+    apply_home_scaler,
+    fit_home_scaler,
     write_trajectory_html,
 )
 
@@ -104,6 +105,8 @@ class BreathWatchAstrariumV23:
         self.rg_factor = int(rg_factor)
         self.v2 = AstrariumV2()
         self._base_stats = {}
+        self._home_med = None
+        self._home_std = None
         self._consec_watch = 0
         self._step_idx = 0
 
@@ -115,7 +118,8 @@ class BreathWatchAstrariumV23:
     def lock_baseline(self, calm_windows: list) -> dict:
         if len(calm_windows) < 3:
             raise ValueError("Provide at least 3 calm breathing windows for unbiased LOO calibration.")
-        maps = [map_respiratory_to_hepta(prep_teven_window(w, rg_factor=self.rg_factor)) for w in calm_windows]
+        self._home_med, self._home_std = fit_home_scaler(calm_windows, rg_factor=self.rg_factor)
+        maps = [map_respiratory_to_hepta(apply_home_scaler(w, self._home_med, self._home_std, rg_factor=self.rg_factor)) for w in calm_windows]
         info = self.v2.set_baselines({k: [m[k] for m in maps] for k in self.v2.sphere_names})
 
         loo_rows = []
@@ -139,7 +143,7 @@ class BreathWatchAstrariumV23:
         return info
 
     def step(self, resp_window: np.ndarray, label: str = "") -> dict:
-        W = prep_teven_window(resp_window, rg_factor=self.rg_factor)
+        W = apply_home_scaler(resp_window, self._home_med, self._home_std, rg_factor=self.rg_factor)
         r2 = self.v2.step(map_respiratory_to_hepta(W), label=label, reuse_last_as_past=(self._step_idx > 0))
         self._step_idx += 1
 

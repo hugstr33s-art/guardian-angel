@@ -180,12 +180,39 @@ def spectral_clone_bridged(X: np.ndarray, seed: int = 42) -> np.ndarray:
 
 
 def prep_teven_window(X: np.ndarray, rg_factor: int = 4) -> np.ndarray:
-    """T-even coarse-graining and robust per-channel z-normalization."""
+    """T-even coarse-graining and robust per-channel z-normalization (for AC-coupled EEG/ECG)."""
     X = np.asarray(X, dtype=np.float64)
     if rg_factor > 1 and X.shape[0] >= rg_factor * 64:
         X = wm.rg_coarse_grain_teven(X, rg_factor)
     X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
     return (X - np.median(X, axis=0)) / (np.std(X, axis=0) + 1e-8)
+
+
+def fit_home_scaler(windows: list, rg_factor: int = 1) -> tuple:
+    """Compute patient-specific baseline (median, std) for DC/level-bearing vitals (HR, MAP, SpO2, FHR)."""
+    arrs = []
+    for w in windows:
+        X = np.asarray(w, dtype=np.float64)
+        if X.ndim == 1:
+            X = X[:, None]
+        if rg_factor > 1 and X.shape[0] >= rg_factor * 64:
+            X = wm.rg_coarse_grain_teven(X, rg_factor)
+        arrs.append(np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0))
+    cat = np.vstack(arrs)
+    med = np.median(cat, axis=0)
+    std = np.std(cat, axis=0) + 1e-6
+    return med, std
+
+
+def apply_home_scaler(X: np.ndarray, med: np.ndarray, std: np.ndarray, rg_factor: int = 1) -> np.ndarray:
+    """Home-anchored T-even standardization preserving slow physiological drift relative to patient baseline."""
+    X = np.asarray(X, dtype=np.float64)
+    if X.ndim == 1:
+        X = X[:, None]
+    if rg_factor > 1 and X.shape[0] >= rg_factor * 64:
+        X = wm.rg_coarse_grain_teven(X, rg_factor)
+    X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
+    return (X - med) / std
 
 
 def map_1020_to_hepta(sig_win: np.ndarray, ch_names: list = None) -> dict:

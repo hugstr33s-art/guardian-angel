@@ -21,13 +21,14 @@ MONITORS = {
     "heart":  ("Heart-Watch v0.2 Cardiac ECG (Unified)",          ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py"]),
     "breath": ("Breath-Watch v0.1 Respiratory & Apnea (Unified)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py"]),
     "sepsis": ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
+    "meta":   ("Hierarchical Meta-Supervisor (Tier-2 84 Clocks)", ["guardian_angel_meta_supervisor.py"]),
 }
 
 
 def main():
     ap = argparse.ArgumentParser(description="Guardian-Angel Unified Research Suite Launcher (Astrarium v2.3.0)")
     ap.add_argument("--list", action="store_true", help="List all available monitors")
-    ap.add_argument("--self-test-all", action="store_true", help="Run full 8/8 suite self-test")
+    ap.add_argument("--self-test-all", action="store_true", help="Run full 9/9 suite self-test")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Monitor to launch")
     args, extra = ap.parse_known_args()
 
