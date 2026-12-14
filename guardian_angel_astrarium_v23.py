@@ -483,6 +483,7 @@ class GuardianAngelAstrariumV23:
             med, mad = self._ctg_base_stats.get(key, (0.0, 1.0))
             return (raw[key] - med) / (mad * 1.4826 + 1e-6)
 
+        core_guardrails = [a for a in guardrails if a.startswith("Core:") and ("Flatline" in a or "DC Step" in a)]
         sev = compute_unified_severity(
             {
                 "flow_alignment": _z("fa_drop"),
@@ -490,7 +491,7 @@ class GuardianAngelAstrariumV23:
                 "time_arrow": _z("abs_tau"),
                 "dipole_asymmetry": _z("dipole"),
             },
-            guardrails,
+            core_guardrails,
             self._ctg_consec,
         )
         self._ctg_consec = sev["consec_watch"]

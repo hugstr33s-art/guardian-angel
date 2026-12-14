@@ -125,7 +125,7 @@ class HeartWatchAstrariumV23:
             v2_loo.set_baselines({k: [m[k] for m in others] for k in v2_loo.sphere_names})
             loo_rows.append(_extract_cardiac_raw(v2_loo.step(maps[i], label=f"loo_{i}")))
 
-        floors = {"fa_drop": 0.04, "fleet_R": 0.35, "es_ratio": 0.25}
+        floors = {"fa_drop": 0.08, "fleet_R": 0.25, "es_ratio": 0.15}
         self._base_stats = {}
         for k, fl in floors.items():
             vals = np.array([row[k] for row in loo_rows], dtype=np.float64)
@@ -154,13 +154,14 @@ class HeartWatchAstrariumV23:
             med, mad = self._base_stats.get(key, (0.0, 1.0))
             return (raw[key] - med) / (mad * 1.4826 + 1e-6)
 
+        core_guardrails = [a for a in guardrails if a.startswith("Core:") and ("Flatline" in a or "DC Step" in a)]
         sev = compute_unified_severity(
             {
                 "flow_alignment": _z("fa_drop"),
                 "fleet_radius": _z("fleet_R"),
                 "signed_polarity_shift": -_z("es_ratio"),
             },
-            guardrails,
+            core_guardrails,
             self._consec_watch,
         )
         self._consec_watch = sev["consec_watch"]
