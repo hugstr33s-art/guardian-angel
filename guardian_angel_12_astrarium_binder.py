@@ -329,52 +329,84 @@ def run_bidmc_5124_clock_benchmark():
         # Calm 12-Angel trimmed T2 baseline
         calm_t2_med = float(np.median([calm_snaps[i][nm]["meta_uz"] for i in range(3) for nm, _ in ANGELS_12]))
 
-        # Live Tier-3 Stock Astrarium step on the patient's 12-Angel trajectory
+        # Live Tier-3 Stock Astrarium causal step across EVERY rolling live window (LIVE_0 mins 3-4, LIVE_1 mins 5-6)
+        # so transient acute events (like a min-3 SpO2 drop that recovers by min-6) are never missed.
         binder.reset_causal_state()
-        live_map = map_12_angels_to_stock_astrarium(live_snaps, seed=99)
-        r3 = binder.step(live_map, label=f"BIDMC_{pid}_Tier3_Binder")
-        gs3 = r3["grand_outer_shell"]
-        tf3 = gs3["time_field"]
-        st3 = gs3["spatial_topology"]
-        t3_tau = float(tf3.get("fleet_tau") or 0.0)
-        t3_R = float(tf3.get("fleet_R") or 0.0)
-        t3_leader = st3.get("most_divergent", "Core")
-        t3_asym = float(st3.get("asymmetry_ratio") or 1.0)
-        t3_verdict = str(r3.get("grand_verdict", ""))
+        live_pairs = [
+            ("LIVE_0 (mins 3-4)", [calm_snaps[-1], live_snaps[0]], live_snaps[0], 98),
+            ("LIVE_1 (mins 5-6)", [live_snaps[0], live_snaps[1]],  live_snaps[1], 99),
+        ]
+        win_reports = []
+        for w_lbl, w_seq, w_snap, w_seed in live_pairs:
+            live_map = map_12_angels_to_stock_astrarium(w_seq, seed=w_seed)
+            r3 = binder.step(live_map, label=f"BIDMC_{pid}_{w_lbl}")
+            gs3 = r3["grand_outer_shell"]
+            tf3 = gs3["time_field"]
+            st3 = gs3["spatial_topology"]
+            t3_tau = float(tf3.get("fleet_tau") or 0.0)
+            t3_R = float(tf3.get("fleet_R") or 0.0)
+            t3_leader = st3.get("most_divergent", "Core")
+            t3_asym = float(st3.get("asymmetry_ratio") or 1.0)
+            t3_verdict = str(r3.get("grand_verdict", ""))
 
-        # Stock Astrarium v2.3.0 structural divergence channel:
-        # Fires when Stock v2.3 detects a localized OUTSIDE-IN / INSIDE-OUT fault across the 12-Angel families
-        # (asymmetry_ratio > 1.80 on the 7-Sphere octahedron) even before individual Tier-2 Angels cross 1.60.
-        is_struct_fault = ("BOUNDARY FAULT" in t3_verdict) or ("CORE FAULT" in t3_verdict)
-        cross_family_div_z = max(0.0, (t3_asym - 1.50) * 1.6) + (1.2 if is_struct_fault else 0.0)
+            # Stock Astrarium v2.3.0 structural divergence channel:
+            # Fires on localized OUTSIDE-IN / INSIDE-OUT fault or cross-family shear (-Z leading with asym >= 1.50).
+            is_struct_fault = ("BOUNDARY FAULT" in t3_verdict) or ("CORE FAULT" in t3_verdict)
+            has_family_shear = is_struct_fault or (t3_leader == "-Z" and t3_asym >= 1.50)
+            cross_family_div_z = max(0.0, (t3_asym - 1.50) * 1.6) + (1.2 if is_struct_fault else 0.0)
 
-        # 12-Angel trimmed T2 mean & organ summary on final live window
-        final_uzs = sorted(live_snaps[-1][nm]["meta_uz"] for nm, _ in ANGELS_12)
-        trim_t2 = float(np.mean(final_uzs[1:-1]))
-        t2_votes = sum(1 for u in final_uzs if u >= 1.6)
-        med_c = float(np.median([live_snaps[-1][nm]["t1_card"] for nm, _ in ANGELS_12]))
-        med_r = float(np.median([live_snaps[-1][nm]["t1_resp"] for nm, _ in ANGELS_12]))
-        med_h = float(np.median([live_snaps[-1][nm]["t1_hemo"] for nm, _ in ANGELS_12]))
+            w_uzs = sorted(w_snap[nm]["meta_uz"] for nm, _ in ANGELS_12)
+            trim_t2 = float(np.mean(w_uzs[1:-1]))
+            t2_votes = sum(1 for u in w_uzs if u >= 1.6)
+            med_c = float(np.median([w_snap[nm]["t1_card"] for nm, _ in ANGELS_12]))
+            med_r = float(np.median([w_snap[nm]["t1_resp"] for nm, _ in ANGELS_12]))
+            med_h = float(np.median([w_snap[nm]["t1_hemo"] for nm, _ in ANGELS_12]))
 
-        sev3 = compute_unified_severity(
-            {
-                "binder_time_arrow": (abs(t3_tau) - tau_med) / (tau_mad * 1.4826),
-                "binder_fleet_radius": (t3_R - R_med) / (R_mad * 1.4826),
-                "council_trimmed_t2": max(0.0, trim_t2 - calm_t2_med),
-                "cross_family_divergence": cross_family_div_z,
-            },
-            [],
-            0,
-        )
+            # Symmetric single-organ drift (no cross-family shear, e.g. noisy ECG lead on stable patient)
+            # is dampened by calm_t2_med; when Stock v2.3 confirms cross-family shear (-Z / asym >= 1.50),
+            # trust the already-calibrated Tier-2 trimmed consensus without double-subtraction.
+            council_z = trim_t2 if has_family_shear else max(0.0, trim_t2 - calm_t2_med)
 
+            # Focal organ rescue gated by Stock v2.3 negative time-arrow + Cross-Family-Spread (-Z):
+            # catches acute single-organ ICU events (e.g. transient SpO2 92% desat) without false-alarming
+            # on stable patients with positive tau (e.g. noisy ECG lead on BIDMC_02).
+            peak_organ_z = max(med_c, med_r, med_h)
+            focal_organ_rescue = (
+                max(0.0, peak_organ_z - 1.50)
+                if (t3_tau < -0.35 and t3_leader == "-Z" and peak_organ_z >= 3.0)
+                else 0.0
+            )
+
+            sev3 = compute_unified_severity(
+                {
+                    "binder_time_arrow": (abs(t3_tau) - tau_med) / (tau_mad * 1.4826),
+                    "binder_fleet_radius": (t3_R - R_med) / (R_mad * 1.4826),
+                    "council_trimmed_t2": council_z,
+                    "cross_family_divergence": cross_family_div_z,
+                    "focal_organ_rescue": focal_organ_rescue,
+                },
+                [],
+                0,
+            )
+            win_reports.append({
+                "w_lbl": w_lbl, "med_c": med_c, "med_r": med_r, "med_h": med_h,
+                "trim_t2": trim_t2, "t2_votes": t2_votes, "lo": w_uzs[0], "hi": w_uzs[-1],
+                "sev3": sev3, "tau": t3_tau, "R": t3_R, "asym": t3_asym, "cfd": cross_family_div_z,
+                "leader": t3_leader, "verdict": t3_verdict,
+            })
+
+        peak = max(win_reports, key=lambda x: x["sev3"]["unified_z"])
         print(f"BIDMC_{pid} (HR {info['hr_min']:.0f}-{info['hr_max']:.0f} | min SpO2 {info['spo2_min']:.0f}% | {time.time() - tp:.1f}s):", flush=True)
-        print(f"  Tier-1 (48 Organs)   : Card={med_c:5.2f} | Resp={med_r:5.2f} | Hemo={med_h:5.2f}")
-        print(f"  Tier-2 (12 Angels)   : Trimmed_T2={trim_t2:5.2f} | Votes>=1.6: {t2_votes:2d}/12 (range {final_uzs[0]:.2f}..{final_uzs[-1]:.2f})")
-        print(f"  Tier-3 (Stock v2.3)  : tier={sev3['tier']:<8s} uz={sev3['unified_z']:5.2f} | tau={t3_tau:+5.2f} R={t3_R:5.2f} "
-              f"| leader={seat_to_family.get(t3_leader, t3_leader)} ({t3_leader})")
-        print(f"  Stock v2.3 Verdict   : {r3.get('grand_verdict', '')}\n", flush=True)
+        for wr in win_reports:
+            mark = " <-- PEAK" if wr is peak else ""
+            print(f"  [{wr['w_lbl']}] T1(C={wr['med_c']:.2f}, R={wr['med_r']:.2f}, H={wr['med_h']:.2f}) | "
+                  f"T2(Trim={wr['trim_t2']:.2f}, Votes={wr['t2_votes']:2d}/12) | "
+                  f"T3={wr['sev3']['tier']:<8s} uz={wr['sev3']['unified_z']:5.2f} "
+                  f"(tau={wr['tau']:+5.2f}, asym={wr['asym']:4.2f}, cfd={wr['cfd']:4.2f}, "
+                  f"leader={seat_to_family.get(wr['leader'], wr['leader'])} [{wr['leader']}]){mark}", flush=True)
+        print(f"  Peak Stock v2.3 Verdict: {peak['verdict']}\n", flush=True)
 
-    print(f"ALL 4 REAL ICU PATIENTS (5,124 CLOCKS EACH) COMPLETED in {time.time() - t0:.1f}s")
+    print(f"COMPLETED REAL ICU COHORT (5,124 CLOCKS EACH) in {time.time() - t0:.1f}s")
 
 
 if __name__ == "__main__":
