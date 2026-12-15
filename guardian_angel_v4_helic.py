@@ -251,6 +251,13 @@ class V4HelicFieldDecoder:
         opposite_gap = float(np.max(np.abs(one + other)))
         indirect_D_err = float(np.max(np.abs(sw["outward"][:, 3] - sw["indirect_D"])))
 
+        # 336-seat Find-Peak across all 4 shells x 12 vertices x 7 seats (from v4 Helic Portable UI)
+        acts_336 = np.array([f["outer_shell"]["seat_activity"]["values"] for f in faces], dtype=np.float64)
+        pk_flat = int(np.argmax(acts_336))
+        pk_m, pk_v, pk_s = np.unravel_index(pk_flat, acts_336.shape)
+        peak_336_val = float(acts_336[pk_m, pk_v, pk_s])
+        peak_336_loc = f"{'ABCD'[pk_m]}/V{pk_v + 1:02d}/{self.gears.SEATS[pk_s]}"
+
         # Contact loads at 0 deg & inverse_pair pole proximity
         c_norms = np.linalg.norm(sw["contact_ends"][0, :, :, 0], axis=1)
         min_inv_denom = np.min(np.abs(sw["inverse_pair"][:, :, :, 1]), axis=(0, 2))
@@ -296,6 +303,8 @@ class V4HelicFieldDecoder:
 
         rec = {
             "step": idx,
+            "peak_336_val": peak_336_val,
+            "peak_336_loc": peak_336_loc,
             "vel_fa": vel_fa,
             "mean_turn_deg": mean_turn,
             "raw_spin": raw_spin,
