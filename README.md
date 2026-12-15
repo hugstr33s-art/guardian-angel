@@ -1,11 +1,11 @@
-# Guardian-Angel v1.0.0 — Biomedical Research Suite
+# Guardian-Angel v1.1.0 — Biomedical Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
-## What's Included in Guardian-Angel v1.0.0 (Astrarium v2.3.0 Monitors + Classic Watchmaker v9.2 Suite)
+## What's Included in Guardian-Angel v1.1.0 (Astrarium v2.3.0 & v4 Helic Monitors + Watchmaker v9.2 Suite)
 
 | Component | Path | Engine | Focus |
 | :--- | :--- | :--- | :--- |
@@ -70,7 +70,8 @@ python guardian_angel_suite.py --monitor meta   --self-test
 - **Womb-Arrhythmia (`nifeadb`, all 26 raw 5-ch fetal ECG records):** `v23_max_E_S` **0.7470 AUROC** (`p = 3.49e-02`).
 
 ## Related Repositories
-- **Chronostic Astrarium v2.3.0 Sealed Binaries:** https://github.com/hugstr33s-art/chronostic-astrarium-v2
+- **Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`, 4,032 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v4
+- **Chronostic Astrarium v2.3.0 Sealed Binaries (84 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v2
 - **Open-Source Watchmaker v9.2 Core:** https://github.com/hugstr33s-art/watchmaker-time-irreversibility
 
 **Authors / Credits:** Christopher Daniel Kelley, Soren, and Kestrel.
@@ -78,12 +79,12 @@ python guardian_angel_suite.py --monitor meta   --self-test
 
 ## Chronostic Astrarium v4 — Helic Edition Compliance (`12 + 1` Regular Grouping)
 
-Guardian-Angel is now **v4 Helic Edition (`4.0.0rc1`) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
+Guardian-Angel v1.1.0 is **[Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`)](https://github.com/hugstr33s-art/chronostic-astrarium-v4) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
 
 - **Tier-1 Organ Adapters:** Every Tier-1 organ monitor (`Night-Watch`, `Heart-Watch`, `Breath-Watch`, `Sepsis-Watch`, and `GuardianAngelAstrariumV23`) exposes `.to_v4_member_frame(window, seed=0)` returning a dense, finite, zero-variance-guarded `(12, 7, 128, 2)` float64 vertex-seat tensor.
 - **`12 + 1` v4 Helic Regular Grouping (`9,072` live clocks):** `guardian_angel_12_astrarium_binder.py --v4-helic` mounts the 12 complete Guardian Angels (`5,040` clocks) into 1 Chronostic Astrarium v4 Helic Edition (`4,032` clocks) with exact 1-to-1 geometry: **4 Members** (`A=Static`, `B=Adaptive`, `C=Hybrid`, `D=Asym Apex`) × **12 Vertices** (`3 Angels × 4 Organs`) × **7 Seats**.
 - **Full-Field Decoder & Unintended-Artifact Auditor (`guardian_angel_v4_helic.py` / `--monitor v4-helic`):** Runs in a fresh isolated subprocess (`run_v4_helic_isolated`) to honor v4's strict interpreter-isolation guard, decodes `inner_motion.turn_deg`, `velocity_vs_prev.fa_mean`, `by_separation`, 512-angle 5-neighbor chiral wave asymmetry `|+1 - -1|` & quadrupole `(+2 + -2)`, 6 tetrahedral `contact_ends` (`AB..AD`), and **pole-safe normalized spin** (`||oriented_area_xyz|| / sum(unmerged_magnitude)`), while explicitly auditing `DIPOLE_CANCELLATION_POLE`, `INVERSE_PAIR_POLE`, and `indirect_D` closure residuals.
-- **Zero Bundled Private Core:** Set `ASTRARIUM_V4_DIR=/path/to/Chronostic-Astrarium-v4-Helic-Edition-Linux-CPU` (or place the kit alongside this repo). No private v4 binaries or engine source files are included in this repository.
+- **External v4 Engine Setup:** Clone **[Chronostic Astrarium v4 — Helic Edition](https://github.com/hugstr33s-art/chronostic-astrarium-v4)** and set `ASTRARIUM_V4_DIR=/path/to/chronostic-astrarium-v4` (or place the cloned repo alongside `guardian-angel`).
 
 ### Verified v4 Helic Edition Benchmarks (Strictly Causal, Zero Training, Linux CPU)
 - **`12 + 1` v4 Helic (`9,072` live clocks) on Real PhysioNet `BIDMC_04` (silent `92%` desaturation):** `LIVE_0 -> LIVE_1` ramped `chiral_D: 0.0099 -> 0.0149`, doubled `quad_D: 0.0589 -> 0.1183`, increased `norm_spin[D]: 0.029 -> 0.048`, and flipped `A/B` `vel_fa` negative (`-0.33 / -0.50`) with `indirect_D_err = 9.3e-15` (`414.9 s`).
