@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v1.0.0 Unified Suite Launcher (Powered by Astrarium v2.3.0 — 84 Clocks)
-Single entrypoint to list, self-test, or launch any Guardian-Angel research monitor.
+Guardian-Angel v1.2.0 Unified Suite Launcher
+Powered by Chronostic Astrarium v2.3.0 (84 Clocks) & v4.0.0rc1 Helic Edition (4,032 Clocks, helic-field-2).
+Single entrypoint to list, self-test, or launch any Guardian-Angel research monitor or grouping.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
@@ -11,46 +12,52 @@ import os
 import subprocess
 import sys
 
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 ENGINE_VERSION = "2.3.0"
+ENGINE_V4_VERSION = "4.0.0rc1 (helic-field-2)"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
-    "nicu":   ("NICU 19-ch Neonatal Seizure EEG (Hepta-Sphere)",  ["guardian_angel_astrarium_v23.py", "--mode", "nicu"]),
-    "womb":   ("Womb-Arrhythmia 5-ch Fetal ECG (Hepta-Sphere)",   ["guardian_angel_astrarium_v23.py", "--mode", "womb"]),
-    "birth":  ("Birth-Watch Intrapartum Labor CTG (Unified)",     ["guardian_angel_astrarium_v23.py", "--mode", "ctg"]),
-    "night":  ("Night-Watch v0.4 Pediatric EEG (Unified)",        ["subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py"]),
-    "heart":  ("Heart-Watch v0.2 Cardiac ECG (Unified)",          ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py"]),
-    "breath": ("Breath-Watch v0.1 Respiratory & Apnea (Unified)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py"]),
-    "sepsis": ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
-    "meta":   ("Hierarchical Meta-Supervisor (Tier-2 84 Clocks)", ["guardian_angel_meta_supervisor.py"]),
-    "squad":  ("4-Unit Collaborative Team Gauntlet (1,680 Clocks)", ["guardian_angel_squad_gauntlet.py"]),
-    "council":("12-Angel Fully Collaborative Council (5,040 Clocks)",["guardian_angel_12_council.py"]),
-    "binder": ("3-Tier 12-Angel + Stock Astrarium v2.3 Binder (5,124)",["guardian_angel_12_astrarium_binder.py"]),
-    "v4-helic":("12+1 v4 Helic Edition Compliance & Field Decoder (4,032/9,072)",["guardian_angel_v4_helic.py"]),
+    "nicu":     ("NICU 19-ch Neonatal Seizure EEG (Hepta-Sphere)",                  ["guardian_angel_astrarium_v23.py", "--mode", "nicu"]),
+    "womb":     ("Womb-Arrhythmia 5-ch Fetal ECG (Hepta-Sphere)",                   ["guardian_angel_astrarium_v23.py", "--mode", "womb"]),
+    "birth":    ("Birth-Watch Intrapartum Labor CTG (Home-Anchored Unified)",       ["guardian_angel_astrarium_v23.py", "--mode", "ctg"]),
+    "night":    ("Night-Watch v0.5 Pediatric EEG (Core-Only Guardrail Unified)",    ["subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py"]),
+    "heart":    ("Heart-Watch v0.3 Cardiac ECG (>=30Hz QRS Unified)",               ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py"]),
+    "breath":   ("Breath-Watch v0.1 Respiratory & Apnea (Unified)",                 ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py"]),
+    "sepsis":   ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",                     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
+    "meta":     ("Tier-2 Hierarchical Meta-Supervisor (420 Clocks + tau_coherence)",["guardian_angel_meta_supervisor.py"]),
+    "squad":    ("4-Unit Collaborative Squad (1,680 / 5,712 Clocks with --v4-helic)",["guardian_angel_squad_gauntlet.py"]),
+    "council":  ("12-Angel Collaborative Council (5,040 Clocks, Organ-Agnostic)",   ["guardian_angel_12_council.py"]),
+    "binder":   ("3-Tier 12+1 Binder (5,124 Stock / 9,072 v4 Helic Clocks)",        ["guardian_angel_12_astrarium_binder.py"]),
+    "v4-helic": ("v4 Helic Edition (helic-field-2) Field Decoder & Severity",       ["guardian_angel_v4_helic.py"]),
 }
 
 
 def main():
-    ap = argparse.ArgumentParser(description=f"Guardian-Angel v{VERSION} Unified Research Suite Launcher (Astrarium v{ENGINE_VERSION})")
+    ap = argparse.ArgumentParser(
+        description=f"Guardian-Angel v{VERSION} Unified Research Suite Launcher (Astrarium v{ENGINE_VERSION} + v{ENGINE_V4_VERSION})"
+    )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite and engine versions")
-    ap.add_argument("--list", action="store_true", help="List all available monitors")
-    ap.add_argument("--self-test-all", action="store_true", help="Run full 9/9 suite self-test")
-    ap.add_argument("--monitor", choices=list(MONITORS), help="Monitor to launch")
+    ap.add_argument("--list", action="store_true", help="List all available monitors and groupings")
+    ap.add_argument("--self-test-all", action="store_true", help="Run 9/9 core suite self-test (add --full for 13/13 including groupings & v4 Helic)")
+    ap.add_argument("--self-test-full", action="store_true", help="Run full 13/13 self-test including Squad, 12-Council, 12+1 Binder, and v4 Helic")
+    ap.add_argument("--monitor", choices=list(MONITORS), help="Monitor or grouping to launch")
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (Powered by Chronostic Astrarium v{ENGINE_VERSION})")
+        print(f"Guardian-Angel v{VERSION} (Chronostic Astrarium v{ENGINE_VERSION} + v{ENGINE_V4_VERSION})")
         return
 
-    if args.list or (not args.monitor and not args.self_test_all):
-        print(f"Guardian-Angel v{VERSION} × Astrarium v{ENGINE_VERSION} Research Suite (RESEARCH PROTOTYPES ONLY):")
+    if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):
+        print(f"Guardian-Angel v{VERSION} × Astrarium v{ENGINE_VERSION} / v{ENGINE_V4_VERSION} Research Suite (RESEARCH PROTOTYPES ONLY):")
         for k, (desc, _) in MONITORS.items():
-            print(f"  --monitor {k:<7s} : {desc}")
+            print(f"  --monitor {k:<8s} : {desc}")
         print("\nExamples:")
         print("  python guardian_angel_suite.py --self-test-all")
+        print("  python guardian_angel_suite.py --self-test-full")
+        print("  python guardian_angel_suite.py --monitor squad --v4-helic")
+        print("  python guardian_angel_suite.py --monitor binder --self-test --v4-helic")
         print("  python guardian_angel_suite.py --monitor birth --csv labor_ctg.csv --html-report bw.html")
-        print("  python guardian_angel_suite.py --monitor meta --self-test")
         return
 
     env = os.environ.copy()
@@ -58,8 +65,10 @@ def main():
     env.setdefault("OPENBLAS_NUM_THREADS", "1")
     env.setdefault("MKL_NUM_THREADS", "1")
 
+    if args.self_test_full:
+        sys.exit(subprocess.call([sys.executable, os.path.join(ROOT, "run_all_self_tests.py"), "--full"] + extra, cwd=ROOT, env=env))
     if args.self_test_all:
-        sys.exit(subprocess.call([sys.executable, os.path.join(ROOT, "run_all_self_tests.py")], cwd=ROOT, env=env))
+        sys.exit(subprocess.call([sys.executable, os.path.join(ROOT, "run_all_self_tests.py")] + extra, cwd=ROOT, env=env))
 
     _, base_cmd = MONITORS[args.monitor]
     cmd = [sys.executable, os.path.join(ROOT, base_cmd[0])] + base_cmd[1:] + extra

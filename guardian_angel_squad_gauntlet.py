@@ -18,21 +18,17 @@ RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
 
 import concurrent.futures
+import multiprocessing
 import os
 import sys
 import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-for _p in (
-    ROOT,
-    os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-    os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-    os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-    os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 
 def gen_organ_frame(rng: np.random.Generator, stage: str = "calm", drift_amt: float = 0.0) -> dict:
@@ -105,15 +101,10 @@ def gen_organ_frame(rng: np.random.Generator, stage: str = "calm", drift_amt: fl
 def _run_single_unit(args):
     """Run one complete 420-clock Guardian-Angel unit through all 7 gauntlet stages."""
     name, stance, base_frames, stage_batches = args
-    for _p in (
-        ROOT,
-        os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-        os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-        os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-        os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-    ):
-        if os.path.isdir(_p) and _p not in sys.path:
-            sys.path.insert(0, _p)
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from guardian_angel_paths import ensure_engine_paths
+    ensure_engine_paths()
 
     from nightwatch_astrarium_v23 import NightWatchAstrariumV23
     from heartwatch_astrarium_v23 import HeartWatchAstrariumV23
@@ -204,23 +195,37 @@ def collaborative_team_arbiter(res_map: dict) -> dict:
     gr_votes = [nm for nm in names if res_map[nm]["guardrails"] > 0]
     mean_t2 = float(np.mean([res_map[nm]["meta_uz"] for nm in names]))
 
-    # Check Gamma focal rescue
+    # Organ-agnostic Focal Isolation / Multi-Scale Focal Rescue across all 4 organs
+    def _clean_single_organ(r):
+        if r["guardrails"] > 0:
+            return None, 0.0
+        vals = [("Neuro", r["t1_neuro"]), ("Card", r["t1_card"]), ("Resp", r["t1_resp"]), ("Hemo", r["t1_hemo"])]
+        vals.sort(key=lambda kv: -kv[1])
+        if vals[0][1] >= 2.2 and vals[1][1] < 1.6:
+            return vals[0]
+        return None, 0.0
+
+    focal_hits = {}
+    for nm, r in res_map.items():
+        org, val = _clean_single_organ(r)
+        if org is not None:
+            focal_hits[nm] = (org, val)
     gamma = res_map.get("GA-Gamma(MultiScale)")
+    gamma_org, gamma_val = _clean_single_organ(gamma) if gamma is not None else (None, 0.0)
     gamma_focal_rescue = (
-        gamma is not None
-        and gamma["guardrails"] == 0
+        len(t2_active) == 0
+        and gamma_org is not None
         and len(gr_votes) >= 2
-        and len(t2_active) == 0
-        and gamma["t1_neuro"] >= 2.2
-        and max(gamma["t1_card"], gamma["t1_resp"], gamma["t1_hemo"]) < 1.6
     )
+    focal_label = gamma_org or (next(iter(focal_hits.values()))[0] if focal_hits else "Organ")
+    focal_peak = gamma_val if gamma_org else (max(v for _, v in focal_hits.values()) if focal_hits else 0.0)
 
     if len(t2_high) >= 3:
         verdict = "TEAM_SYSTEMIC_CRISIS (HIGH — Unanimous/Majority 4-Unit Consensus)"
     elif len(t2_active) >= 3:
         verdict = "TEAM_SYSTEMIC_ELEVATED (Majority 4-Unit Consensus)"
     elif gamma_focal_rescue:
-        verdict = f"TEAM_FOCAL_RESCUE (GA-Gamma caught Isolated Neuro={gamma['t1_neuro']:.2f} while {len(gr_votes)}/4 fast units muted)"
+        verdict = f"TEAM_FOCAL_RESCUE (Isolated {focal_label}={focal_peak:.2f} across {len(focal_hits)}/4 clean units; {len(gr_votes)}/4 muted)"
     elif len(gr_votes) >= 3 and len(t2_active) == 0:
         verdict = f"TEAM_ARTIFACT_VETO ({len(gr_votes)}/4 Core Guardrail Consensus — Suppressed)"
     elif len(t2_active) >= 1:
@@ -271,7 +276,7 @@ def run_gauntlet():
     tasks = [(nm, st, base_frames, stage_batches) for nm, st in team_specs]
 
     unit_outputs = {}
-    with concurrent.futures.ProcessPoolExecutor(max_workers=2) as ex:
+    with concurrent.futures.ProcessPoolExecutor(max_workers=2, mp_context=multiprocessing.get_context("spawn")) as ex:
         for nm, sres in ex.map(_run_single_unit, tasks):
             unit_outputs[nm] = sres
             print(f"  [Unit Ready] {nm} completed all 7 stages (420 clocks)", flush=True)
@@ -288,6 +293,27 @@ def run_gauntlet():
             )
         team = collaborative_team_arbiter(res_map)
         print(f"  >> COLLABORATIVE TEAM VERDICT: {team['verdict']} (T2 votes={team['t2_votes']}/4, mean_T2={team['mean_t2_uz']:.2f})\n")
+
+    if "--v4-helic" in sys.argv[1:]:
+        from guardian_angel_v4_helic import pack_4_squad_to_v4_tetrahedron, run_v4_helic_isolated
+        stage_maps = [{nm: unit_outputs[nm][sname] for nm, _ in team_specs} for sname, _ in stage_batches]
+        v4_home = np.stack([
+            pack_4_squad_to_v4_tetrahedron([stage_maps[0], stage_maps[1]], seed=0),
+            pack_4_squad_to_v4_tetrahedron([stage_maps[0], stage_maps[0]], seed=1),
+        ], axis=0)
+        v4_live = [
+            pack_4_squad_to_v4_tetrahedron([stage_maps[i - 1], stage_maps[i]], seed=10 + i)
+            for i in range(2, len(stage_maps))
+        ]
+        v4_res = run_v4_helic_isolated(v4_home, v4_live)
+        print("\n=== 4 + 1 v4 HELIC EDITION TETRAHEDRAL SQUAD (5,712 LIVE CLOCKS) ===")
+        for (sname, _), vr in zip(stage_batches[2:], v4_res):
+            print(
+                f"  v4 [{sname:<17s}] tier={vr['v4_tier']:<8s} uz={vr['v4_unified_z']:5.2f} "
+                f"| peak336={vr['peak_336_val']:5.2f}@{vr['peak_336_loc']} "
+                f"| chiral_D={vr['chiral_wave'][3]:.4f} | ind_D_err={vr['indirect_D_err']:.1e}",
+                flush=True,
+            )
 
     print(f"4-UNIT COLLABORATIVE TEAM GAUNTLET COMPLETED in {time.time() - t0:.1f}s")
 

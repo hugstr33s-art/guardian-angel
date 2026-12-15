@@ -36,10 +36,11 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
-_BIN_DIR = os.path.join(_REPO_ROOT, "binaries", "windows-py312" if sys.platform.startswith("win") else "linux-py311")
-for _p in (_BIN_DIR, _REPO_ROOT):
+for _p in (_REPO_ROOT, _HERE):
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 from astrarium_v2 import AstrariumV2
 from guardian_angel_astrarium_v23 import (

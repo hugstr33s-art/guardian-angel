@@ -21,21 +21,17 @@ RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
 
 import concurrent.futures
+import multiprocessing
 import os
 import sys
 import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-for _p in (
-    ROOT,
-    os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-    os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-    os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-    os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 from guardian_angel_astrarium_v23 import compute_unified_severity
 from astrarium_v2 import AstrariumV2
@@ -128,15 +124,10 @@ def load_bidmc_windows(pid: str, bidmc_dir: str = "/tmp/bidmc"):
 def _eval_angel_on_patient(args):
     """Run one complete 420-clock Guardian Angel on a real BIDMC patient (3 base + 4 live eval windows)."""
     name, cfg, frames = args
-    for _p in (
-        ROOT,
-        os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-        os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-        os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-        os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-    ):
-        if os.path.isdir(_p) and _p not in sys.path:
-            sys.path.insert(0, _p)
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from guardian_angel_paths import ensure_engine_paths
+    ensure_engine_paths()
 
     from nightwatch_astrarium_v23 import NightWatchAstrariumV23
     from heartwatch_astrarium_v23 import HeartWatchAstrariumV23
@@ -145,7 +136,7 @@ def _eval_angel_on_patient(args):
     from guardian_angel_meta_supervisor import GuardianAngelMetaSupervisor, _organ_vec
 
     nw = NightWatchAstrariumV23(rg_factor=cfg["nw_rg"])
-    hw = HeartWatchAstrariumV23(rg_factor=cfg["hw_rg"])
+    hw = HeartWatchAstrariumV23(rg_factor=HeartWatchAstrariumV23.safe_rg_factor(125.0, cfg["hw_rg"]))
     bw = BreathWatchAstrariumV23(rg_factor=cfg["bw_rg"])
     sw = SepsisWatchAstrariumV23(rg_factor=1)
     meta = GuardianAngelMetaSupervisor()
@@ -296,14 +287,46 @@ def run_bidmc_5124_clock_benchmark():
     }
 
     use_v4_helic = "--v4-helic" in sys.argv[1:]
-    pids = [a for a in sys.argv[1:] if a != "--v4-helic"] or ["01", "02", "04"]
+    is_self_test = "--self-test" in sys.argv[1:]
+    raw_pids = [a for a in sys.argv[1:] if a not in ("--v4-helic", "--self-test")]
+
+    def _gen_synthetic_icu_cohort(case_id: str):
+        from guardian_angel_squad_gauntlet import gen_organ_frame
+        rng = np.random.default_rng(303)
+        base = [gen_organ_frame(rng, "calm", 0.0) for _ in range(3)]
+        # LIVE_0 (mins 3-4) stays calm; LIVE_1 (mins 5-6) enters acute multi-organ shock
+        live = [
+            gen_organ_frame(rng, "calm", 0.0),
+            gen_organ_frame(rng, "calm", 0.0),
+            gen_organ_frame(rng, "acute_storm", 0.0),
+            gen_organ_frame(rng, "acute_storm", 0.0),
+        ]
+        meta_info = {"pid": case_id, "hr_min": 72.0, "hr_max": 110.0, "spo2_min": 89.0, "spo2_max": 98.5, "n_win": 7}
+        # Ensure ECG has >= 1024 samples for hw_rg=4 (31.25 Hz >= 30 Hz)
+        frames_out = []
+        for f in base + live:
+            f2 = dict(f)
+            if f2["card"].shape[0] < 1024:
+                f2["card"] = np.vstack([f2["card"], f2["card"]])
+            frames_out.append(f2)
+        return frames_out, meta_info
+
+    if is_self_test:
+        pids = ["SYN_ICU_TRANSITION"]
+    else:
+        pids = raw_pids or ["01", "02", "04"]
+
+    self_test_peaks = {}
     for pid in pids:
         tp = time.time()
-        frames, info = load_bidmc_windows(pid)
+        if pid.startswith("SYN_"):
+            frames, info = _gen_synthetic_icu_cohort(pid)
+        else:
+            frames, info = load_bidmc_windows(pid)
         tasks = [(nm, cfg, frames) for nm, cfg in ANGELS_12]
         calm_snaps = [{}, {}, {}]
         live_snaps = [{}, {}]
-        with concurrent.futures.ProcessPoolExecutor(max_workers=2) as ex:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=2, mp_context=multiprocessing.get_context("spawn")) as ex:
             for nm, fam, c_out, l_out in ex.map(_eval_angel_on_patient, tasks):
                 for i in range(3):
                     calm_snaps[i][nm] = c_out[i]
@@ -425,16 +448,22 @@ def run_bidmc_5124_clock_benchmark():
                 turn_s = [round(v, 2) if v is not None else None for v in vr["mean_turn_deg"]]
                 vel_s = [round(v, 2) if v is not None else None for v in vr["vel_fa"]]
                 print(
-                    f"    v4 [{w_lbl}] turn={turn_s} | vel={vel_s} "
+                    f"    v4 [{w_lbl}] tier={vr.get('v4_tier','?'):<8s} uz={vr.get('v4_unified_z',0.0):5.2f} "
+                    f"| peak336={vr.get('peak_336_val',0.0):5.2f}@{vr.get('peak_336_loc','?')} "
                     f"| norm_spin={np.round(vr['norm_spin'], 3)} | chiral_D={vr['chiral_wave'][3]:.4f} "
                     f"| quad_D={vr['quad_wave'][3]:.4f} | ind_D_err={vr['indirect_D_err']:.1e}",
                     flush=True,
                 )
                 if vr["artifacts"]:
                     print(f"      Artifact audit: {vr['artifacts']}", flush=True)
+        self_test_peaks[pid] = (win_reports[0]["sev3"]["unified_z"], win_reports[1]["sev3"]["unified_z"])
         print("", flush=True)
-
-    print(f"COMPLETED REAL ICU COHORT (5,124 CLOCKS EACH) in {time.time() - t0:.1f}s")
+    if is_self_test:
+        w0_uz, w1_uz = self_test_peaks["SYN_ICU_TRANSITION"]
+        assert w1_uz > w0_uz + 1.5, f"Binder self-test separation too small: LIVE_0={w0_uz} vs LIVE_1={w1_uz}"
+        print(f"PASS  12+1 BINDER SELF-TEST (5,124 CLOCKS): LIVE_0(Calm)={w0_uz:.2f} -> LIVE_1(Shock)={w1_uz:.2f} in {time.time() - t0:.1f}s")
+    else:
+        print(f"COMPLETED REAL ICU COHORT (5,124 CLOCKS EACH) in {time.time() - t0:.1f}s")
 
 
 if __name__ == "__main__":

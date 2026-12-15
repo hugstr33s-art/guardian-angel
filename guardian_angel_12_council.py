@@ -19,21 +19,17 @@ RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
 
 import concurrent.futures
+import multiprocessing
 import os
 import sys
 import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-for _p in (
-    ROOT,
-    os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-    os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-    os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-    os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 from guardian_angel_squad_gauntlet import gen_organ_frame
 
@@ -42,15 +38,10 @@ _SHARD_UNITS = {}
 
 
 def _init_shard(shard_specs, base_frames):
-    for _p in (
-        ROOT,
-        os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-        os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-        os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-        os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-    ):
-        if os.path.isdir(_p) and _p not in sys.path:
-            sys.path.insert(0, _p)
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from guardian_angel_paths import ensure_engine_paths
+    ensure_engine_paths()
 
     from nightwatch_astrarium_v23 import NightWatchAstrariumV23
     from heartwatch_astrarium_v23 import HeartWatchAstrariumV23
@@ -153,15 +144,24 @@ def council_arbiter_12(res_map: dict) -> dict:
     gr_votes = sum(1 for r in rs if r["guardrails"] > 0)
     maj = (N // 2) + 1  # 7/12
 
-    # Multi-scale focal rescue: >=3 coarse Angels see clean focal neuro >= 2.2 (GR=0) while >=3 fine Angels got GR-muted & systemic T2 < 3/12
-    clean_focal_angels = [
-        nm for nm, r in res_map.items()
-        if r["guardrails"] == 0 and r["t1_neuro"] >= 2.2 and max(r["t1_card"], r["t1_resp"], r["t1_hemo"]) < 1.6
-    ]
+    # Organ-agnostic Multi-Scale Focal Isolation / Rescue across all 4 organs (Neuro, Card, Resp, Hemo)
+    clean_focal_angels = []
+    focal_organs = []
+    for nm, r in res_map.items():
+        if r["guardrails"] == 0:
+            vals = sorted([("Neuro", r["t1_neuro"]), ("Card", r["t1_card"]), ("Resp", r["t1_resp"]), ("Hemo", r["t1_hemo"])], key=lambda kv: -kv[1])
+            if vals[0][1] >= 2.2 and vals[1][1] < 1.6:
+                clean_focal_angels.append(nm)
+                focal_organs.append(vals[0][0])
+    focal_organ_name = max(set(focal_organs), key=focal_organs.count) if focal_organs else "Organ"
     focal_rescue = (t2_act < 3 and gr_votes >= 3 and len(clean_focal_angels) >= 3)
 
-    # Rebound catch: >= 7/12 Angels see strong Resp>=10 + Hemo>=3.5 with trimmed T2 >= 1.35
-    rebound_votes = sum(1 for r in rs if r["t1_resp"] >= 10.0 and r["t1_hemo"] >= 3.5)
+    # Generalized 2-organ coupled rebound catch: >= 7/12 Angels see any 2+ organs >= 2.5 with trimmed T2 >= 1.35
+    def _two_organs_active(r):
+        s = sorted([r["t1_neuro"], r["t1_card"], r["t1_resp"], r["t1_hemo"]], reverse=True)
+        return s[1] >= 2.5
+
+    rebound_votes = sum(1 for r in rs if _two_organs_active(r))
     rebound_catch = (rebound_votes >= maj and trimmed_t2 >= 1.35)
 
     # Live collaborative control signal broadcast to all 12 Angels for next stage
@@ -173,13 +173,13 @@ def council_arbiter_12(res_map: dict) -> dict:
         verdict = f"COUNCIL_SYSTEMIC_ELEVATED ({t2_act}/12 ACTIVE)"
         broadcast = "CRISIS_LOCK (FREEZE_ADAPT)"
     elif focal_rescue:
-        verdict = f"COUNCIL_FOCAL_RESCUE ({len(clean_focal_angels)}/12 clean Neuro vs {gr_votes}/12 muted)"
+        verdict = f"COUNCIL_FOCAL_RESCUE ({len(clean_focal_angels)}/12 clean {focal_organ_name} vs {gr_votes}/12 muted)"
         broadcast = "FOCAL_ISOLATION (KEEP_SYSTEMIC_CALM)"
     elif gr_votes >= maj and t2_act < 3:
         verdict = f"COUNCIL_ARTIFACT_VETO ({gr_votes}/12 Core Guardrail Consensus)"
         broadcast = "ARTIFACT_VETO (FREEZE_ADAPT)"
     elif rebound_catch:
-        verdict = f"COUNCIL_REBOUND_WATCH ({rebound_votes}/12 Resp+Hemo Rebound)"
+        verdict = f"COUNCIL_REBOUND_WATCH ({rebound_votes}/12 Multi-Organ Rebound)"
         broadcast = "REBOUND_WATCH (FREEZE_ADAPT)"
     else:
         verdict = f"COUNCIL_CALM ({t2_act}/12 T2 active)"
@@ -239,7 +239,7 @@ def run_12_angel_council():
 
     # Split 12 Angels across persistent worker shards (each shard stays alive for the whole batch)
     shards = [angels_12[i::n_workers] for i in range(n_workers)]
-    executors = [concurrent.futures.ProcessPoolExecutor(max_workers=1) for _ in range(n_workers)]
+    executors = [concurrent.futures.ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) for _ in range(n_workers)]
     try:
         # Phase 1: Calibrate all 12 Angels simultaneously (5,040 clocks)
         futs = [ex.submit(_init_shard, sh, base_frames) for ex, sh in zip(executors, shards)]

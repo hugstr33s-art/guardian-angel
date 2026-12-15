@@ -1,15 +1,27 @@
-# Guardian-Angel v1.1.0 — Biomedical Research Suite
+# Guardian-Angel v1.2.0 — Biomedical Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
-## What's Included in Guardian-Angel v1.1.0 (Astrarium v2.3.0 & v4 Helic Monitors + Watchmaker v9.2 Suite)
+
+## What's New in Guardian-Angel v1.2.0 (Pieces & Groupings Upgrade)
+- **Zero-Friction Engine Auto-Discovery (`guardian_angel_paths.py`):** Automatically locates sealed `AstrariumV2` v2.3.0 / `Watchmaker v9.2` binaries and `Chronostic Astrarium v4` (`helic-field-2`) from `ASTRARIUM_V2_DIR`, `ASTRARIUM_V4_DIR`, local `binaries/`, or sibling repo checkouts — zero manual `PYTHONPATH` required.
+- **Birth-Watch CTG Home-Anchored Fix (`guardian_angel_astrarium_v23.py`):** Upgraded `fit_ctg_baseline()` / `step_ctg_window()` from per-window z-normalization + noisy LOO double-subtraction to Home-Anchored T-even scaling + capped-reference direct Astrarium scaling + `fhr_drift`, eliminating double-baselining attenuation on noisy early-labor baselines.
+- **Heart-Watch `>= 30 Hz` QRS Floor (`safe_ecg_rg_factor`):** Dynamically clamps cardiac `rg_factor` to preserve `>= 30 Hz` per-sphere QRS morphology across standalone and 12-Angel grouping runs.
+- **v4 Helic `helic-field-2` Full Parity & Microvolt Fidelity (`guardian_angel_v4_helic.py`):** Removed hardcoded `1e-3` dither that swamped microvolt (`20 µV`) EEG/ECG signals; delegates flat/binary row conditioning to v4's causal home-scaled `conditioning.py` (`PCG64-4312-v2`, `FLAT_TOL=1e-12`), uses native `field_summary.summarize()` (`schema: helic-field-2`), and adds `V4FieldSeverityTracker` (`CALM / WATCH / ELEVATED / HIGH / CLOSURE_AUDIT_FAIL`).
+- **Upgraded Groupings (`Meta-Supervisor`, `4-Unit Squad`, `12-Angel Council`, `12+1 Binder`):**
+  - **Tier-2 Meta-Supervisor (`420` clocks):** Added cross-organ `tau_coherence` (synchronized negative time-arrow detection across `>= 2` organs) and `.to_v4_member_frame()`.
+  - **NEW `4 + 1` v4 Helic Squad Grouping (`5,712` live clocks):** `guardian_angel_squad_gauntlet.py --v4-helic` mounts all 4 Squad Units (`A=Static, B=Adaptive, C=MultiScale, D=FastGuard`) 1-to-1 onto v4 Helic's 4 tetrahedral Members via `pack_4_squad_to_v4_tetrahedron()`.
+  - **Organ-Agnostic Focal Rescue & Generalized Rebound:** Both 4-Unit Squad and 12-Angel Council now rescue isolated focal events across **all 4 organs** (`Neuro`, `Card`, `Resp`, `Hemo`), and 12-Council generalizes rebound watch to any 2+ coupled organs.
+  - **Spawn-Safe Multiprocessing & Self-Testable 12+1 Binder:** Switched all grouping pools to `spawn` (preventing Linux OpenBLAS fork deadlocks), added `--self-test` to `guardian_angel_12_astrarium_binder.py`, and expanded `run_all_self_tests.py` to support both 9/9 core and `--full` 13/13 suite+groupings verification.
+
+## What's Included in Guardian-Angel v1.2.0 (Astrarium v2.3.0 & v4 Helic Monitors + Watchmaker v9.2 Suite)
 
 | Component | Path | Engine | Focus |
 | :--- | :--- | :--- | :--- |
-| **Unified Suite Launcher (`v1.0.0`)** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--version`, `--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis\|meta`) |
+| **Unified Suite Launcher (`v1.2.0`)** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--version`, `--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis\|meta`) |
 | **Hierarchical Meta-Supervisor** | `guardian_angel_meta_supervisor.py` | Tier-2 `AstrariumV2` v2.3.0 (84 Clocks) | Watches all 4 organ monitors simultaneously (420 total clocks) to separate isolated single-organ events from coupled multi-organ cascades |
 | **Perinatal & Neonatal Core (NICU / Womb / Birth-Watch)** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Intrapartum CTG + EDF/CSV/NPY CLI, Home-Anchored Scaling, unified zero-preset tiers & offline HTML dashboard |
 | **Night-Watch v0.4 (Pediatric EEG)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
@@ -79,7 +91,7 @@ python guardian_angel_suite.py --monitor meta   --self-test
 
 ## Chronostic Astrarium v4 — Helic Edition Compliance (`12 + 1` Regular Grouping)
 
-Guardian-Angel v1.1.0 is **[Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`)](https://github.com/hugstr33s-art/chronostic-astrarium-v4) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
+Guardian-Angel v1.2.0 is **[Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`)](https://github.com/hugstr33s-art/chronostic-astrarium-v4) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
 
 - **Tier-1 Organ Adapters:** Every Tier-1 organ monitor (`Night-Watch`, `Heart-Watch`, `Breath-Watch`, `Sepsis-Watch`, and `GuardianAngelAstrariumV23`) exposes `.to_v4_member_frame(window, seed=0)` returning a dense, finite, zero-variance-guarded `(12, 7, 128, 2)` float64 vertex-seat tensor.
 - **`12 + 1` v4 Helic Regular Grouping (`9,072` live clocks):** `guardian_angel_12_astrarium_binder.py --v4-helic` mounts the 12 complete Guardian Angels (`5,040` clocks) into 1 Chronostic Astrarium v4 Helic Edition (`4,032` clocks) with exact 1-to-1 geometry: **4 Members** (`A=Static`, `B=Adaptive`, `C=Hybrid`, `D=Asym Apex`) × **12 Vertices** (`3 Angels × 4 Organs`) × **7 Seats**.

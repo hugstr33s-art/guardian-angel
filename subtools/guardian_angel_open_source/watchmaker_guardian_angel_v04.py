@@ -67,9 +67,10 @@ for _cand in (_THIS_DIR, os.path.dirname(_THIS_DIR), os.path.dirname(os.path.dir
 
 import os as _ga_os, sys as _ga_sys
 _ga_repo_root = _ga_os.path.abspath(_ga_os.path.join(_ga_os.path.dirname(_ga_os.path.abspath(__file__)), '..', '..'))
-_ga_bin_dir = _ga_os.path.join(_ga_repo_root, 'binaries', 'windows-py312' if _ga_sys.platform.startswith('win') else 'linux-py311')
-if _ga_os.path.isdir(_ga_bin_dir) and _ga_bin_dir not in _ga_sys.path:
-    _ga_sys.path.insert(0, _ga_bin_dir)
+if _ga_repo_root not in _ga_sys.path:
+    _ga_sys.path.insert(0, _ga_repo_root)
+from guardian_angel_paths import ensure_engine_paths as _ga_ensure_paths
+_ga_ensure_paths()
 
 import watchmaker_v92_core as wm
 import gap_clock_tools as gct

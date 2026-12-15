@@ -38,17 +38,10 @@ import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-_BIN_DIR = os.path.join(ROOT, "binaries", "windows-py312" if sys.platform.startswith("win") else "linux-py311")
-for _p in (
-    _BIN_DIR,
-    ROOT,
-    os.path.join(ROOT, "subtools", "nightwatch_pediatric"),
-    os.path.join(ROOT, "subtools", "heartwatch_cardiac"),
-    os.path.join(ROOT, "subtools", "breathwatch_apnea"),
-    os.path.join(ROOT, "subtools", "sepsiswatch_icu"),
-):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 from astrarium_v2 import AstrariumV2
 from guardian_angel_astrarium_v23 import compute_unified_severity
@@ -111,6 +104,18 @@ class GuardianAngelMetaSupervisor:
     Night-Watch (Neuro), Breath-Watch (Respiratory), Heart-Watch (Cardiac),
     and Sepsis-Watch (Hemodynamics) simultaneously.
     """
+
+    @staticmethod
+    def to_v4_member_frame(hist: dict, seed: int = 0) -> np.ndarray:
+        """Export Tier-2 Meta-Supervisor telemetry history as a v4 Helic (12, 7, 128, 2) member tensor."""
+        from guardian_angel_v4_helic import to_v4_member_frame as _to_v4
+        mat = np.column_stack([
+            np.asarray(hist["neuro"], dtype=np.float64)[:, 0],
+            np.asarray(hist["resp"], dtype=np.float64)[:, 0],
+            np.asarray(hist["cardiac"], dtype=np.float64)[:, 0],
+            np.asarray(hist["hemo"], dtype=np.float64)[:, 0],
+        ])
+        return _to_v4(mat, modality="generic", seed=seed)
 
     def __init__(self):
         self.meta_v2 = AstrariumV2()
@@ -190,12 +195,17 @@ class GuardianAngelMetaSupervisor:
         org_meds = sorted([float(np.median(np.asarray(hist[k], dtype=np.float64)[:, 0])) for k in ("neuro", "resp", "cardiac", "hemo")], reverse=True)
         s2_z = max(0.0, (org_meds[1] - getattr(self, "_base_s2_med", 0.5) - 1.1) / (getattr(self, "_base_s2_mad", 1.0) * 1.4826))
 
+        # Cross-organ time-arrow coherence: fires only when >= 2 organs simultaneously reverse time-arrow (median tau < -0.5)
+        org_taus = sorted([float(np.median(np.asarray(hist[k], dtype=np.float64)[:, 2])) for k in ("neuro", "resp", "cardiac", "hemo")])
+        neg_tau_2nd = max(0.0, -org_taus[1] - 0.65) / 0.50
+
         sev = compute_unified_severity(
             {
                 "time_arrow": _z("abs_tau"),
                 "fleet_radius": _z("fleet_R"),
                 "flow_alignment": _z("fa_drop"),
                 "multi_organ_coupling": s2_z,
+                "tau_coherence": neg_tau_2nd,
             },
             core_gr,
             self._consec,

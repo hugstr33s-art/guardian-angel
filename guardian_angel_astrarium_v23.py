@@ -41,12 +41,12 @@ import sys
 import time
 import numpy as np
 
-# Auto-detect bundled sealed v2.3.0 binary directory for current OS
+# Auto-detect sealed v2.3.0 / Watchmaker v9.2 engine paths (local or sibling repos)
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_BIN_DIR = os.path.join(_HERE, "binaries", "windows-py312" if sys.platform.startswith("win") else "linux-py311")
-for _p in (_BIN_DIR, _HERE):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from guardian_angel_paths import ensure_engine_paths
+ensure_engine_paths()
 
 from astrarium_v2 import AstrariumV2
 import watchmaker_v92_core as wm
@@ -468,13 +468,19 @@ class GuardianAngelAstrariumV23:
             "grand_verdict": r2.get("grand_verdict", ""),
         }
 
-    # --- Mode 3: Birth-Watch Intrapartum CTG (Zero-Preset Unified 7-Sphere AstrariumV2 v2.3.0) ---
+    # --- Mode 3: Birth-Watch Intrapartum CTG (Home-Anchored Unified 7-Sphere AstrariumV2 v2.3.0) ---
     def fit_ctg_baseline(self, early_windows: list) -> dict:
         self.v2_ctg = AstrariumV2()
-        maps = [map_ctg_to_hepta(prep_teven_window(w, rg_factor=1)) for w in early_windows]
+        # Home-anchored T-even scaling preserves true FHR baseline bradycardia/tachycardia drift
+        self._ctg_home_med, self._ctg_home_std = fit_home_scaler(early_windows, rg_factor=1)
+        maps = [
+            map_ctg_to_hepta(apply_home_scaler(w, self._ctg_home_med, self._ctg_home_std, rg_factor=1))
+            for w in early_windows
+        ]
         info = self.v2_ctg.set_baselines({k: [m[k] for m in maps] for k in self.v2_ctg.sphere_names})
 
-        # Unbiased Leave-One-Out (LOO) calibration when >= 3 early labor windows are provided
+        # Unbiased Leave-One-Out (LOO) calm floor estimation with reference caps so noisy
+        # early-labor baselines cannot double-subtract or erase genuine acidemic divergence
         M = len(maps)
         cal_rows = []
         if M >= 3:
@@ -488,15 +494,13 @@ class GuardianAngelAstrariumV23:
             for i, m in enumerate(maps):
                 cal_rows.append(_ctg_raw_metrics(self.v2_ctg.step(m, label=f"ctg_cal_{i}", reuse_last_as_past=(i > 0))))
 
-        floors = {"fa_drop": 0.05, "fleet_R": 0.35, "abs_tau": 0.35, "dipole": 0.30}
-        mad_caps = {"fa_drop": 0.30, "fleet_R": 0.80, "abs_tau": 0.55, "dipole": 0.80}
+        ref_caps = {"fa_drop": 0.15, "fleet_R": 1.10, "abs_tau": 0.75, "dipole": 1.00}
+        fixed_scales = {"fa_drop": 0.10, "fleet_R": 0.50, "abs_tau": 0.45, "dipole": 0.45}
         self._ctg_base_stats = {}
-        for k, fl in floors.items():
+        for k in ref_caps:
             vals = np.array([row[k] for row in cal_rows], dtype=np.float64)
-            med = float(np.median(vals))
-            raw_mad = float(np.median(np.abs(vals - med)))
-            mad = min(raw_mad, mad_caps[k]) + fl
-            self._ctg_base_stats[k] = (med, mad)
+            med = min(float(np.median(vals)), ref_caps[k])
+            self._ctg_base_stats[k] = (med, fixed_scales[k])
 
         self.v2_ctg.reset_causal_state()
         self._ctg_consec = 0
@@ -505,7 +509,7 @@ class GuardianAngelAstrariumV23:
     def step_ctg_window(self, ctg_win: np.ndarray, label: str = "", reuse_last_as_past: bool = False) -> dict:
         if getattr(self, "v2_ctg", None) is None:
             raise RuntimeError("Call fit_ctg_baseline() before step_ctg_window().")
-        W = prep_teven_window(ctg_win, rg_factor=1)
+        W = apply_home_scaler(ctg_win, self._ctg_home_med, self._ctg_home_std, rg_factor=1)
         r2 = self.v2_ctg.step(map_ctg_to_hepta(W), label=label, reuse_last_as_past=reuse_last_as_past)
         gs = r2["grand_outer_shell"]
         tf = gs["time_field"]
@@ -516,14 +520,17 @@ class GuardianAngelAstrariumV23:
         guardrails = list(gs.get("guardrail_alerts") or [])
 
         def _z(key):
-            med, mad = self._ctg_base_stats.get(key, (0.0, 1.0))
-            return (raw[key] - med) / (mad * 1.4826 + 1e-6)
+            med, sc = self._ctg_base_stats.get(key, (0.0, 1.0))
+            return (raw[key] - med) / (sc * 1.4826 + 1e-6)
 
+        # Home-anchored FHR baseline drift beyond 1.5 early-labor SDs
+        fhr_drift = max(0.0, abs(float(np.median(W[:, 0]))) - 1.5)
         core_guardrails = [a for a in guardrails if a.startswith("Core:") and ("Flatline" in a)]
         sev = compute_unified_severity(
             {
                 "time_arrow": _z("abs_tau"),
                 "fleet_radius": _z("fleet_R"),
+                "fhr_drift": fhr_drift,
             },
             core_guardrails,
             self._ctg_consec,
