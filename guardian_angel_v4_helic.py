@@ -187,12 +187,14 @@ class V4HelicFieldDecoder:
             sys.path.insert(0, str(self.v4_dir))
         import gears
         import surface_io
-        from members import Member, engine
+        import members as v4_members
 
         self.gears = gears
         self.surface_io = surface_io
-        self.Member = Member
-        self.kind = engine()
+        self.v4_members = v4_members
+        self.Member = v4_members.Member
+        self.ctx = v4_members.EngineContext() if hasattr(v4_members, "EngineContext") else None
+        self.kind = self.ctx.kind if self.ctx is not None else v4_members.engine()
         self.layout = surface_io.load(self.v4_dir / "recordings/original/A-layout.json")
         self.layouts = [self.layout] * 4
 
@@ -214,7 +216,7 @@ class V4HelicFieldDecoder:
         h = np.asarray(home_tensor, dtype=np.float64)
         if h.ndim != 6 or h.shape[1:4] != (4, 12, 7) or h.shape[4] < 128 or h.shape[5] < 2:
             raise ValueError(f"Expected (W, 4, 12, 7, >=128, >=2), got {h.shape}")
-        self.members = [self.Member(self.kind, h[:, i]) for i in range(4)]
+        self.members = self.ctx.new_layer(h) if self.ctx is not None else [self.Member(self.kind, h[:, i]) for i in range(4)]
         self.step_idx = 0
         self.history = []
 
@@ -258,12 +260,15 @@ class V4HelicFieldDecoder:
         peak_336_val = float(acts_336[pk_m, pk_v, pk_s])
         peak_336_loc = f"{'ABCD'[pk_m]}/V{pk_v + 1:02d}/{self.gears.SEATS[pk_s]}"
 
-        # Contact loads at 0 deg & inverse_pair pole proximity
-        c_norms = np.linalg.norm(sw["contact_ends"][0, :, :, 0], axis=1)
+        # Contact loads at 0 deg (endpoint 0) + symmetric 512-angle both-endpoint RMS (helic-field-2)
+        c_ends = sw["contact_ends"]
+        c_norms = np.linalg.norm(c_ends[0, :, :, 0], axis=1)
+        c_norms_sym = np.sqrt(np.mean(np.sum(np.square(c_ends), axis=2), axis=(0, 2)))
         min_inv_denom = np.min(np.abs(sw["inverse_pair"][:, :, :, 1]), axis=(0, 2))
+        closure_ok = bool(indirect_D_err <= 1e-12 * max(1.0, float(np.max(np.abs(sw["outward"])))))
 
         # Per-member native + nested v2.3 channels
-        vel_fa, mean_turn, raw_spin, norm_spin, opp_ratio, max_v23_asym, n_guardrails = [], [], [], [], [], [], []
+        vel_fa, mean_turn, raw_spin, norm_spin, norm_spin_global, opp_ratio, max_v23_asym, n_guardrails = [], [], [], [], [], [], [], []
         for f in faces:
             oshell = f["outer_shell"]
             vel_fa.append(float(oshell["velocity_vs_prev"].get("fa_mean", np.nan)))
@@ -273,11 +278,13 @@ class V4HelicFieldDecoder:
             else:
                 mean_turn.append(np.nan)
             rel = oshell["relationships_vs_home"]
-            rs = float(np.linalg.norm(rel["oriented_area_xyz"]))
-            um = float(np.sum(rel["numerics"]["unmerged_magnitude"]))
+            spin_arr = np.asarray(rel["oriented_area_xyz"], dtype=np.float64)
+            mass_arr = np.asarray(rel["numerics"]["unmerged_magnitude"], dtype=np.float64)
+            rs = float(np.linalg.norm(spin_arr))
             raw_spin.append(rs)
-            # Pole-safe dimensionless spin ratio (cancels compare() monopole-sum denominator)
-            norm_spin.append(rs / (um + 1e-9))
+            # Per-(view, band) pole-isolated normalized spin (helic-field-2) + legacy global ratio
+            norm_spin.append(float(np.linalg.norm(spin_arr / (mass_arr[..., None] + 1e-9))))
+            norm_spin_global.append(rs / (float(mass_arr.sum()) + 1e-9))
             sep = rel["by_separation"]
             same_mag = float(np.linalg.norm(sep["same_vertex"]))
             opp_mag = float(np.linalg.norm(sep["opposite"]))
@@ -307,16 +314,22 @@ class V4HelicFieldDecoder:
             "peak_336_loc": peak_336_loc,
             "vel_fa": vel_fa,
             "mean_turn_deg": mean_turn,
+            "schema": "helic-field-2",
             "raw_spin": raw_spin,
             "norm_spin": norm_spin,
+            "norm_spin_global": norm_spin_global,
             "opp_to_same_ratio": opp_ratio,
             "max_v23_asym": max_v23_asym,
             "n_guardrails": n_guardrails,
             "contact_load": dict(zip(self.PAIR_NAMES, [float(v) for v in c_norms])),
+            "contact_load_sym": dict(zip(self.PAIR_NAMES, [float(v) for v in c_norms_sym])),
+            "top_contact_edge": self.PAIR_NAMES[int(np.argmax(c_norms))],
+            "top_contact_edge_sym": self.PAIR_NAMES[int(np.argmax(c_norms_sym))],
             "chiral_wave": [float(v) for v in chiral],
             "quad_wave": [float(v) for v in quad],
             "min_inv_denom": [float(v) for v in min_inv_denom],
             "indirect_D_err": indirect_D_err,
+            "closure_ok": closure_ok,
             "five_site_gap": five_site_gap,
             "opposite_gap": opposite_gap,
             "artifacts": artifacts,
