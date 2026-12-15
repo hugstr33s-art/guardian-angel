@@ -25,6 +25,7 @@ MONITORS = {
     "sepsis": ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
     "meta":   ("Hierarchical Meta-Supervisor (Tier-2 84 Clocks)", ["guardian_angel_meta_supervisor.py"]),
     "squad":  ("4-Unit Collaborative Team Gauntlet (1,680 Clocks)", ["guardian_angel_squad_gauntlet.py"]),
+    "council":("12-Angel Fully Collaborative Council (5,040 Clocks)",["guardian_angel_12_council.py"]),
 }
 
 
