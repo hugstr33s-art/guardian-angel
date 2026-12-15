@@ -24,6 +24,7 @@ MONITORS = {
     "breath": ("Breath-Watch v0.1 Respiratory & Apnea (Unified)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py"]),
     "sepsis": ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
     "meta":   ("Hierarchical Meta-Supervisor (Tier-2 84 Clocks)", ["guardian_angel_meta_supervisor.py"]),
+    "squad":  ("4-Unit Collaborative Team Gauntlet (1,680 Clocks)", ["guardian_angel_squad_gauntlet.py"]),
 }
 
 
