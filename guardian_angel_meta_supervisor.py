@@ -134,6 +134,14 @@ class GuardianAngelMetaSupervisor:
             r = v_loo.step(maps[i], label=f"meta_loo_{i}")
             loo_rows.append(self._extract_raw(r))
 
+        # Also record calm baseline 2nd-highest Tier-1 organ severity (home-anchored multi-organ consensus floor)
+        s2_cal = []
+        for h in calm_histories:
+            org_meds = sorted([float(np.median(np.asarray(h[k], dtype=np.float64)[:, 0])) for k in ("neuro", "resp", "cardiac", "hemo")], reverse=True)
+            s2_cal.append(org_meds[1])
+        self._base_s2_med = float(np.median(s2_cal))
+        self._base_s2_mad = float(np.median(np.abs(np.array(s2_cal) - self._base_s2_med))) + 1.0
+
         floors = {"fa_drop": 0.06, "fleet_R": 0.35, "abs_tau": 0.35}
         self._base_stats = {}
         for k, fl in floors.items():
@@ -177,8 +185,18 @@ class GuardianAngelMetaSupervisor:
             med, mad = self._base_stats.get(key, (0.0, 1.0))
             return (raw[key] - med) / (mad * 1.4826 + 1e-6)
 
+        # Home-anchored 2nd-highest organ severity: stays ~0 on isolated single-organ events,
+        # fires immediately when 2+ organs simultaneously depart (even on flat sustained shock plateaus).
+        org_meds = sorted([float(np.median(np.asarray(hist[k], dtype=np.float64)[:, 0])) for k in ("neuro", "resp", "cardiac", "hemo")], reverse=True)
+        s2_z = max(0.0, (org_meds[1] - getattr(self, "_base_s2_med", 0.5) - 1.5) / (getattr(self, "_base_s2_mad", 1.0) * 1.4826))
+
         sev = compute_unified_severity(
-            {"time_arrow": _z("abs_tau"), "fleet_radius": _z("fleet_R"), "flow_alignment": _z("fa_drop")},
+            {
+                "time_arrow": _z("abs_tau"),
+                "fleet_radius": _z("fleet_R"),
+                "flow_alignment": _z("fa_drop"),
+                "multi_organ_coupling": s2_z,
+            },
             core_gr,
             self._consec,
         )
