@@ -74,3 +74,13 @@ python guardian_angel_suite.py --monitor meta   --self-test
 - **Open-Source Watchmaker v9.2 Core:** https://github.com/hugstr33s-art/watchmaker-time-irreversibility
 
 **Authors / Credits:** Christopher Daniel Kelley, Soren, and Kestrel.
+
+
+## Chronostic Astrarium v4 — Helic Edition Compliance (`12 + 1` Regular Grouping)
+
+Guardian-Angel is now **v4 Helic Edition (`4.0.0rc1`) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
+
+- **Tier-1 Organ Adapters:** Every Tier-1 organ monitor (`Night-Watch`, `Heart-Watch`, `Breath-Watch`, `Sepsis-Watch`, and `GuardianAngelAstrariumV23`) exposes `.to_v4_member_frame(window, seed=0)` returning a dense, finite, zero-variance-guarded `(12, 7, 128, 2)` float64 vertex-seat tensor.
+- **`12 + 1` v4 Helic Regular Grouping (`9,072` live clocks):** `guardian_angel_12_astrarium_binder.py --v4-helic` mounts the 12 complete Guardian Angels (`5,040` clocks) into 1 Chronostic Astrarium v4 Helic Edition (`4,032` clocks) with exact 1-to-1 geometry: **4 Members** (`A=Static`, `B=Adaptive`, `C=Hybrid`, `D=Asym Apex`) × **12 Vertices** (`3 Angels × 4 Organs`) × **7 Seats**.
+- **Full-Field Decoder & Unintended-Artifact Auditor (`guardian_angel_v4_helic.py` / `--monitor v4-helic`):** Runs in a fresh isolated subprocess (`run_v4_helic_isolated`) to honor v4's strict interpreter-isolation guard, decodes `inner_motion.turn_deg`, `velocity_vs_prev.fa_mean`, `by_separation`, 512-angle 5-neighbor chiral wave asymmetry `|+1 - -1|` & quadrupole `(+2 + -2)`, 6 tetrahedral `contact_ends` (`AB..AD`), and **pole-safe normalized spin** (`||oriented_area_xyz|| / sum(unmerged_magnitude)`), while explicitly auditing `DIPOLE_CANCELLATION_POLE`, `INVERSE_PAIR_POLE`, and `indirect_D` closure residuals.
+- **Zero Bundled Private Core:** Set `ASTRARIUM_V4_DIR=/path/to/Chronostic-Astrarium-v4-Helic-Edition-Linux-CPU` (or place the kit alongside this repo). No private v4 binaries or engine source files are included in this repository.

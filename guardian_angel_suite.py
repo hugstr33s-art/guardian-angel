@@ -27,6 +27,7 @@ MONITORS = {
     "squad":  ("4-Unit Collaborative Team Gauntlet (1,680 Clocks)", ["guardian_angel_squad_gauntlet.py"]),
     "council":("12-Angel Fully Collaborative Council (5,040 Clocks)",["guardian_angel_12_council.py"]),
     "binder": ("3-Tier 12-Angel + Stock Astrarium v2.3 Binder (5,124)",["guardian_angel_12_astrarium_binder.py"]),
+    "v4-helic":("12+1 v4 Helic Edition Compliance & Field Decoder (4,032/9,072)",["guardian_angel_v4_helic.py"]),
 }
 
 

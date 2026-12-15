@@ -211,13 +211,17 @@ def _eval_angel_on_patient(args):
             "meta_uz": float(rm["meta_unified_z"]),
             "meta_tau": float(rm["meta_fleet_tau"]),
             "meta_R": float(rm["meta_fleet_R"]),
-            "t1_card": last["card"], "t1_resp": last["resp"], "t1_hemo": last["hemo"],
+            "t1_neuro": last["neuro"], "t1_card": last["card"], "t1_resp": last["resp"], "t1_hemo": last["hemo"],
             "gr": last["gr"],
         })
 
     calm_out = [
-        {"meta_uz": float(r["meta_unified_z"]), "meta_tau": float(r["meta_fleet_tau"]), "meta_R": float(r["meta_fleet_R"]), "gr": 0}
-        for r in calm_t2
+        {
+            "meta_uz": float(r["meta_unified_z"]), "meta_tau": float(r["meta_fleet_tau"]), "meta_R": float(r["meta_fleet_R"]),
+            "t1_neuro": cal_vecs[i]["neuro"], "t1_card": cal_vecs[i]["card"],
+            "t1_resp": cal_vecs[i]["resp"], "t1_hemo": cal_vecs[i]["hemo"], "gr": 0,
+        }
+        for i, r in enumerate(calm_t2)
     ]
     return name, cfg["family"], calm_out, live_t2
 
@@ -291,7 +295,9 @@ def run_bidmc_5124_clock_benchmark():
         "+Y": "Hybrid-Family", "-Y": "Asym-Family", "+Z": "Time-Arrow-Sync", "-Z": "Cross-Family-Spread",
     }
 
-    for pid in (sys.argv[1:] if len(sys.argv) > 1 else ("01", "02", "04")):
+    use_v4_helic = "--v4-helic" in sys.argv[1:]
+    pids = [a for a in sys.argv[1:] if a != "--v4-helic"] or ["01", "02", "04"]
+    for pid in pids:
         tp = time.time()
         frames, info = load_bidmc_windows(pid)
         tasks = [(nm, cfg, frames) for nm, cfg in ANGELS_12]
@@ -404,7 +410,29 @@ def run_bidmc_5124_clock_benchmark():
                   f"T3={wr['sev3']['tier']:<8s} uz={wr['sev3']['unified_z']:5.2f} "
                   f"(tau={wr['tau']:+5.2f}, asym={wr['asym']:4.2f}, cfd={wr['cfd']:4.2f}, "
                   f"leader={seat_to_family.get(wr['leader'], wr['leader'])} [{wr['leader']}]){mark}", flush=True)
-        print(f"  Peak Stock v2.3 Verdict: {peak['verdict']}\n", flush=True)
+        print(f"  Peak Stock v2.3 Verdict: {peak['verdict']}", flush=True)
+
+        if use_v4_helic:
+            from guardian_angel_v4_helic import run_v4_helic_isolated, pack_12_angels_to_v4_tetrahedron
+            v4_home = np.stack([
+                pack_12_angels_to_v4_tetrahedron([calm_snaps[i], calm_snaps[(i + 1) % 3]], ANGELS_12, seed=i)
+                for i in range(3)
+            ], axis=0)
+            v4_live = [pack_12_angels_to_v4_tetrahedron(w_seq, ANGELS_12, seed=w_seed) for _, w_seq, _, w_seed in live_pairs]
+            v4_res = run_v4_helic_isolated(v4_home, v4_live)
+            print("  [12 + 1 v4 HELIC EDITION TETRAHEDRAL BINDER — 9,072 LIVE CLOCKS]:", flush=True)
+            for (w_lbl, _, _, _), vr in zip(live_pairs, v4_res):
+                turn_s = [round(v, 2) if v is not None else None for v in vr["mean_turn_deg"]]
+                vel_s = [round(v, 2) if v is not None else None for v in vr["vel_fa"]]
+                print(
+                    f"    v4 [{w_lbl}] turn={turn_s} | vel={vel_s} "
+                    f"| norm_spin={np.round(vr['norm_spin'], 3)} | chiral_D={vr['chiral_wave'][3]:.4f} "
+                    f"| quad_D={vr['quad_wave'][3]:.4f} | ind_D_err={vr['indirect_D_err']:.1e}",
+                    flush=True,
+                )
+                if vr["artifacts"]:
+                    print(f"      Artifact audit: {vr['artifacts']}", flush=True)
+        print("", flush=True)
 
     print(f"COMPLETED REAL ICU COHORT (5,124 CLOCKS EACH) in {time.time() - t0:.1f}s")
 
