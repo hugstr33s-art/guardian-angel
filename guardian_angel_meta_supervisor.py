@@ -188,7 +188,7 @@ class GuardianAngelMetaSupervisor:
         # Home-anchored 2nd-highest organ severity: stays ~0 on isolated single-organ events,
         # fires immediately when 2+ organs simultaneously depart (even on flat sustained shock plateaus).
         org_meds = sorted([float(np.median(np.asarray(hist[k], dtype=np.float64)[:, 0])) for k in ("neuro", "resp", "cardiac", "hemo")], reverse=True)
-        s2_z = max(0.0, (org_meds[1] - getattr(self, "_base_s2_med", 0.5) - 1.5) / (getattr(self, "_base_s2_mad", 1.0) * 1.4826))
+        s2_z = max(0.0, (org_meds[1] - getattr(self, "_base_s2_med", 0.5) - 1.1) / (getattr(self, "_base_s2_mad", 1.0) * 1.4826))
 
         sev = compute_unified_severity(
             {

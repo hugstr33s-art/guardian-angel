@@ -339,6 +339,14 @@ def run_bidmc_5124_clock_benchmark():
         t3_tau = float(tf3.get("fleet_tau") or 0.0)
         t3_R = float(tf3.get("fleet_R") or 0.0)
         t3_leader = st3.get("most_divergent", "Core")
+        t3_asym = float(st3.get("asymmetry_ratio") or 1.0)
+        t3_verdict = str(r3.get("grand_verdict", ""))
+
+        # Stock Astrarium v2.3.0 structural divergence channel:
+        # Fires when Stock v2.3 detects a localized OUTSIDE-IN / INSIDE-OUT fault across the 12-Angel families
+        # (asymmetry_ratio > 1.80 on the 7-Sphere octahedron) even before individual Tier-2 Angels cross 1.60.
+        is_struct_fault = ("BOUNDARY FAULT" in t3_verdict) or ("CORE FAULT" in t3_verdict)
+        cross_family_div_z = max(0.0, (t3_asym - 1.50) * 1.6) + (1.2 if is_struct_fault else 0.0)
 
         # 12-Angel trimmed T2 mean & organ summary on final live window
         final_uzs = sorted(live_snaps[-1][nm]["meta_uz"] for nm, _ in ANGELS_12)
@@ -353,6 +361,7 @@ def run_bidmc_5124_clock_benchmark():
                 "binder_time_arrow": (abs(t3_tau) - tau_med) / (tau_mad * 1.4826),
                 "binder_fleet_radius": (t3_R - R_med) / (R_mad * 1.4826),
                 "council_trimmed_t2": max(0.0, trim_t2 - calm_t2_med),
+                "cross_family_divergence": cross_family_div_z,
             },
             [],
             0,
