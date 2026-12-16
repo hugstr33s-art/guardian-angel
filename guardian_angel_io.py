@@ -135,6 +135,7 @@ def load_npy_or_npz(path: Path) -> Tuple[np.ndarray, List[str], Dict[str, object
 
 def load_edf(path: Path) -> Tuple[np.ndarray, List[str], Dict[str, object]]:
     """Zero-dependency standard 16-bit EDF/EDF+ reader (equal-rate signals, skips EDF Annotations)."""
+    path = Path(path)
     raw = path.read_bytes()
     if len(raw) < 256:
         raise ValueError(f"Truncated EDF header: {path}")
