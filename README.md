@@ -1,4 +1,4 @@
-# Guardian-Angel v2.8.0
+# Guardian-Angel v2.8.1
 
 **A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
@@ -164,10 +164,10 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 
 *Educational observations from our real hospital and sensor benchmarks — not medical advice. Always call emergency services or your care team if someone is in distress.*
 
-1. **In Labor Monitoring (Learned from 540 Real CTU-UHB Births):** Risk rises sharply when a baby's heart rate accumulates sustained time **below 110 bpm**, repeatedly dips **more than 15 bpm** below their own steady baseline, or stays persistently **above 160 bpm**—while sudden drops straight to `0` are usually a slipped probe that needs repositioning rather than true bradycardia.
-2. **Never Treat an "Already Low" Reading as Someone's Normal (Learned from 53 Real ICU Patients):** In real ICU recordings, **9 out of 10** patients who dropped to dangerous oxygen levels (`SpO2 <= 92%`) were *already* sitting at `<= 94%` in the very first two minutes. Watching only for "did it change since we turned the monitor on?" misses someone who arrived already struggling—always compare against healthy physiological norms.
-3. **Check the Wire Before Panicking—and Don't Ignore a Quiet Sensor (All 43 Divisions):** A dead-flat line, rapid zero dropouts, or an inverted lead looks dramatic on a screen, while a real crisis can hide behind sensor noise. Confirming probe/sensor contact first protects against both false alarms and missed emergencies.
-4. **Slow Drift in Kid-Protecting Infrastructure:** Drinking water (`water-watch`), vaccine cold-chains (`coldchain-watch`), and school/home indoor air (`indoor-safety-watch`) rarely fail all at once—they drift slowly across a fixed safe limit. Comparing against a known healthy baseline catches silent drift before it becomes an outage or exposure.
+1. **`0 bpm` Means Check the Patient IMMEDIATELY (Never Dismiss `0` as "Just a Wire"):** On any heart-rate monitor, `0 bpm` can mean cardiac arrest. Always check the baby or patient **first** (breathing, responsiveness, pulse)—and check the probe/leads *while* checking the patient, never instead of it. (`BirthGuardian` v2.8.1 never downgrades `0 bpm` to a silent dropout: instantaneous loss flags `CHECK_PATIENT_AND_PROBE`, and sustained or bradycardia-preceded loss escalates to `CRITICAL_ZERO_BPM_CHECK_PATIENT`.)
+2. **In Labor Monitoring (Established Obstetrics + 540 Real CTU-UHB Births):** Established ACOG/FIGO obstetrics and our 540-birth CTU-UHB analysis point to cumulative time **below 110 bpm**, repeated drops **more than 15 bpm** below baseline (especially late decelerations lagging *after* a contraction peak), persistent tachycardia **above 160 bpm**, and **abnormal variability** (either a flat, absent-variability line `< 5 bpm` or wide saltatory swings `> 25 bpm`).
+3. **Kids Compensate Until They Crash (Established Pediatric Medicine + 53 Real ICU Patients):** Children keep normal blood pressure until late in shock—the earliest signs are **fast heart rate, fast/labored breathing (retractions, nasal flaring, grunting), pale/mottled skin, and lethargy**, while **slow heart rate (bradycardia) in a hypoxic child is an immediate pre-arrest emergency**. On oxygen (`SpO2`), **9 out of 10** ICU patients who dropped to `<= 92%` were *already* `<= 94%` in the first two minutes—never treat an already-low reading as someone's "normal."
+4. **Slow Drift in Kid-Protecting Infrastructure:** Drinking water (`water-watch`), vaccine cold-chains (`coldchain-watch`), and school/home indoor air (`indoor-safety-watch`) rarely fail all at once—they creep past a fixed safe limit. Comparing against a known healthy baseline catches silent hazards early.
 
 ---
 

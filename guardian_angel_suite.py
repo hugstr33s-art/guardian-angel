@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.8.0"
+VERSION = "2.8.1"
 ENGINE_VERSION = "2.8.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 

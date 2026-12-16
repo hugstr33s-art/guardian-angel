@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.8.0 — Pediatric, Perinatal & Critical-Care Physiological Core.
+Guardian-Angel v2.8.1 — Pediatric, Perinatal & Critical-Care Physiological Core.
 
 Unites TWO complementary layers in 100% standalone pure NumPy (zero training, zero GPU):
   - Layer A (Dual-Layer Artifact & Wire Guard — SignalIntegrityMonitor):
@@ -35,7 +35,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.8.0"
+VERSION = "2.8.1"
 
 
 class BirthGuardian:
@@ -53,6 +53,8 @@ class BirthGuardian:
         self._running_fhr: List[float] = []
         self._consec_elevated = 0
         self._consec_high = 0
+        self._consec_zero = 0
+        self._last_valid_fhr = 140.0
 
     @staticmethod
     def _clean_fhr(fhr: np.ndarray) -> np.ndarray:
@@ -75,6 +77,8 @@ class BirthGuardian:
         self._calibrated = True
         self._consec_elevated = 0
         self._consec_high = 0
+        self._consec_zero = 0
+        self._last_valid_fhr = 140.0
         med_fhr = float(np.median(self._running_fhr)) if self._running_fhr else 140.0
         return {"calibrated": True, "early_median_fhr_bpm": round(med_fhr, 1)}
 
@@ -92,17 +96,28 @@ class BirthGuardian:
 
         valid = fhr_clean[np.isfinite(fhr_clean)]
         if valid.size < max(8, int(0.25 * len(fhr_clean))):
+            self._consec_zero += 1
+            preceded_by_brady = self._last_valid_fhr < 110.0
+            if preceded_by_brady or self._consec_zero >= 2:
+                tier = "CRITICAL"
+                nature = "CRITICAL_ZERO_BPM_CHECK_PATIENT"
+            else:
+                tier = "CHECK_PATIENT_AND_PROBE"
+                nature = "ZERO_BPM_SIGNAL_LOSS_CHECK_PATIENT_FIRST"
             return {
                 "label": label,
-                "tier": "PROBE_DROPOUT",
-                "event_nature": "SIGNAL_DROPOUT_NAN",
+                "tier": tier,
+                "event_nature": nature,
                 "physio_risk_score": 0.0,
                 "deep_decel_below_110": 0.0,
                 "rel_decel_below_median": 0.0,
                 "tachy_above_160_frac": 0.0,
+                "last_valid_fhr_bpm": round(self._last_valid_fhr, 1),
                 "probe_loss_frac": round(probe_loss_frac, 4),
                 "wire_event_nature": str(int_res["event_nature"]),
             }
+        self._consec_zero = 0
+        self._last_valid_fhr = float(valid[-1])
 
         # Update causal rolling FHR history (last ~15 min cap) to estimate baby's own median baseline
         self._running_fhr.extend(valid.tolist())
@@ -122,6 +137,8 @@ class BirthGuardian:
             self._consec_high += 1
         else:
             self._consec_high = 0
+        self._consec_zero = 0
+        self._last_valid_fhr = 140.0
         if physio_score >= 0.85:
             self._consec_elevated += 1
         else:
@@ -282,11 +299,14 @@ def run_self_test() -> None:
     r_calm = bg.step(calm_ctg[0], label="calm_labor")
     assert r_calm["tier"] == "CALM", f"Birth calm failed: {r_calm}"
 
-    # Probe dropout (80% zeros) -> PROBE_DROPOUT (never misclassified as bradycardia!)
+    # Instantaneous 0 bpm signal loss -> CHECK_PATIENT_AND_PROBE (never dismissed as harmless!)
     w_drop = calm_ctg[0].copy()
     w_drop[:50, 0] = 0.0
-    r_drop = bg.step(w_drop, label="probe_loss")
-    assert r_drop["tier"] == "PROBE_DROPOUT", f"Probe dropout failed: {r_drop}"
+    r_drop = bg.step(w_drop, label="zero_bpm_instant")
+    assert r_drop["tier"] == "CHECK_PATIENT_AND_PROBE", f"Zero-bpm instant check failed: {r_drop}"
+    # Sustained 0 bpm -> CRITICAL (always check patient immediately!)
+    r_drop2 = bg.step(w_drop, label="zero_bpm_sustained")
+    assert r_drop2["tier"] == "CRITICAL" and r_drop2["event_nature"] == "CRITICAL_ZERO_BPM_CHECK_PATIENT", f"Sustained zero-bpm failed: {r_drop2}"
 
     # Deep decelerations (< 95 bpm) -> HIGH
     w_decel = np.column_stack([92.0 + rng.normal(0, 3.0, 60), 45.0 + rng.normal(0, 3.0, 60)])
@@ -312,7 +332,7 @@ def run_self_test() -> None:
 
     print(
         f"GUARDIAN-ANGEL v{VERSION} PEDIATRIC & CRITICAL-CARE CORE SELF-TEST PASSED! "
-        "(BirthGuardian: Calm + Probe-Dropout + Acidemia Crisis | ICUHypoxiaGuardian: Normoxic + Already-Sick-at-t0)"
+        "(BirthGuardian: Calm + Zero-BPM-Check-Patient + Acidemia Crisis | ICUHypoxiaGuardian: Normoxic + Already-Sick-at-t0)"
     )
 
 
