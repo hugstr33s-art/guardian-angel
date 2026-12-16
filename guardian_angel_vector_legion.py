@@ -660,6 +660,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             "level_z": float(self.last_level_z[unit_idx]),
             "slow_drift_z": float(self.slow_drift_z[unit_idx]),
             "critical_slowing_z": float(self.last_slowing_z[unit_idx]),
+            "kinetic_ll_z": float(self.last_ll_z[unit_idx]),
             "var_collapse_score": float(self.last_var_collapse[unit_idx]),
             "is_real_crisis": bool(self.last_is_real[unit_idx]),
             "is_hard_breach": bool(self.last_is_hard[unit_idx]),
@@ -683,6 +684,9 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
         # Allocate exact O(1) incremental state
         self.S = np.empty((N, C), dtype=np.float32)
         self.Q = np.empty((N, C), dtype=np.float32)
+        self.LL = np.empty((N, C), dtype=np.float32)
+        self.base_ll_med = np.zeros((N, C), dtype=np.float32)
+        self.base_ll_mad = np.ones((N, C), dtype=np.float32)
         self.P_lags = np.empty((N, L, C, C), dtype=np.float32)
         self.SL = np.empty((N, L, C), dtype=np.float32)
         self.SR = np.empty((N, L, C), dtype=np.float32)
@@ -705,6 +709,16 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             y = r_tile - rm[:, None, :]
             self.S[s:e] = np.sum(y, axis=1)
             self.Q[s:e] = np.sum(y * y, axis=1)
+            self.LL[s:e] = np.sum(np.abs(np.diff(r_tile, axis=1)), axis=1)
+            # Calibrate per-channel calm kinetic line-length median & MAD across calm windows
+            calm_ll = np.empty((W, M, C), dtype=np.float32)
+            for w in range(W):
+                cw_raw = np.asarray(calm_batch[w, s:e], dtype=np.float32)
+                calm_ll[w] = np.mean(np.abs(np.diff(cw_raw, axis=1)), axis=1)
+            ll_med = np.median(calm_ll, axis=0)
+            ll_mad = np.maximum(np.float32(1.4826) * np.median(np.abs(calm_ll - ll_med[None, :, :]), axis=0), np.maximum(np.float32(0.15) * ll_med, np.float32(1e-4)))
+            self.base_ll_med[s:e] = ll_med
+            self.base_ll_mad[s:e] = ll_mad
             yT = y.transpose(0, 2, 1)
             for li, k in enumerate(self.active_lags):
                 self.P_lags[s:e, li, :, :] = np.matmul(yT[:, :, :-k], y[:, k:, :])
@@ -749,6 +763,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
         self.last_even_z = np.zeros(N, dtype=np.float32)
         self.last_level_z = np.zeros(N, dtype=np.float32)
         self.last_slowing_z = np.zeros(N, dtype=np.float32)
+        self.last_ll_z = np.zeros(N, dtype=np.float32)
         self.last_var_collapse = np.zeros(N, dtype=np.float32)
         self.last_is_real = np.zeros(N, dtype=bool)
         self.last_is_hard = np.zeros(N, dtype=bool)
@@ -825,6 +840,10 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             yo = xo - rm
             self.S[s:e] += yn - yo
             self.Q[s:e] += yn * yn - yo * yo
+            # Gear 1e: Exact O(1) Kinetic Line-Length (catches silent NICU seizures, VFib, high-freq bursts!)
+            x_prev = self.ring[s:e, (p - 1) % T, :]
+            x_old_next = self.ring[s:e, p_next, :]
+            self.LL[s:e] = np.maximum(np.float32(0.0), self.LL[s:e] + np.abs(xn_clean - x_prev) - np.abs(x_old_next - xo))
 
             # --- GEAR 1c: Exact O(1) Incremental Directed 5-Lag Covariance Update ---
             # Before overwriting slot `p`, `ring[:, (p - k) % T, :]` is y[t_new - k] and `ring[:, (p + k) % T, :]` is y[t_old + k]!
@@ -852,6 +871,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
                     y_all[:, tail:, :] = self.ring[s:e, :p_next, :] - rm[:, None, :]
                 self.S[s:e] = np.sum(y_all, axis=1)
                 self.Q[s:e] = np.sum(y_all * y_all, axis=1)
+                self.LL[s:e] = np.sum(np.abs(np.diff(y_all, axis=1)), axis=1)
                 yT_all = y_all.transpose(0, 2, 1)
                 for li, k in enumerate(self.active_lags):
                     Pt[:, li, :, :] = np.matmul(yT_all[:, :, :-k], y_all[:, k:, :])
@@ -913,6 +933,13 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             slowing_z = np.where(has_flat, np.float32(0.0), np.maximum(np.float32(0.0), (ac_rise - np.float32(0.18)) * np.float32(8.0)))
             self.last_slowing_z[s:e] = slowing_z
             total_slowing += int(np.sum(slowing_z >= 2.0))
+            ll_cur = self.LL[s:e] * np.float32(1.0 / max(1, T - 1))
+            ll_z = np.where(
+                has_flat,
+                np.float32(0.0),
+                np.minimum(np.float32(12.0), np.max(np.maximum(np.float32(0.0), (ll_cur - self.base_ll_med[s:e]) / self.base_ll_mad[s:e]), axis=1)),
+            )
+            self.last_ll_z[s:e] = ll_z
 
             # --- GEAR 2: 16:1 Calm-Calibrated Directional Slow-Drift Macro Gear ---
             if run_macro:
@@ -952,7 +979,10 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
                 is_mixed_flip[cand[mm]] = True
 
             is_slow_crisis = (~has_flat) & (~is_pure_flip) & (slow_z >= 3.2)
-            uz_base = np.maximum(np.maximum(rms_z, np.float32(0.85) * level_z), np.where(is_slow_crisis, slow_z, np.float32(0.0)))
+            uz_base = np.maximum(
+                np.maximum(rms_z, np.float32(0.85) * level_z),
+                np.maximum(np.where(is_slow_crisis, slow_z, np.float32(0.0)), np.where((~has_flat) & (~is_pure_flip) & (ll_z >= 3.5), ll_z, np.float32(0.0))),
+            )
             unified_z = np.where(is_hard, np.maximum(uz_base, np.float32(12.0)), uz_base)
 
             is_real = (
@@ -965,6 +995,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
                         is_mixed_flip
                         | ((unified_z >= 3.0) & ((even_z >= 1.2) | (level_z >= 3.5)))
                         | ((even_z >= 3.0) & (unified_z >= 1.6))
+                        | (ll_z >= 4.0)
                     )
                 )
             )
@@ -985,7 +1016,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             self.last_is_real[s:e] = is_real
             self.last_is_hard[s:e] = is_hard
 
-            sub_stress_z = np.maximum(np.maximum(unified_z, slow_z), slowing_z)
+            sub_stress_z = np.maximum(np.maximum(unified_z, slow_z), np.maximum(slowing_z, ll_z))
             is_sub = (~is_real) & (~is_pure_flip) & (~has_flat) & ((sub_stress_z >= self.cohort_sub_z) | migrated)
             if np.any(is_sub):
                 col_sub_cnt += np.bincount(fidx, weights=is_sub.astype(np.int64), minlength=n_total_cols).astype(np.int64)

@@ -167,6 +167,7 @@ def load_edf(path: Path) -> Tuple[np.ndarray, List[str], Dict[str, object]]:
     data = np.frombuffer(raw[header_bytes:], dtype="<i2")
     if n_records <= 0:
         n_records = len(data) // rec_samples
+    n_records = min(n_records, len(data) // rec_samples)
     data = data[: n_records * rec_samples].reshape(n_records, rec_samples)
 
     ch_offsets = np.cumsum([0] + n_samp)
