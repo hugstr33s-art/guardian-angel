@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.4.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
+Guardian-Angel v4.5.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
 
 Unites TWO complementary layers in 100% standalone pure NumPy (zero training, zero GPU):
   - Layer A (Dual-Layer Artifact & Wire Guard — SignalIntegrityMonitor):
@@ -632,7 +632,7 @@ class ICUHypoxiaGuardian:
 
 class NeonatalSeizureGuardian:
     """
-    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.4.0):
+    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.5.0):
       1. 18-Derivation Full Clinical Neonatal Montage (12 longitudinal Double-Banana pairs
          + 6 midline/vertex & transverse central pairs: Fz-Cz, Cz-Pz, C3-Cz, Cz-C4, T3-C3,
          C4-T4 — eliminates vertex/central seizure blindspots such as Blind Baby 15).
@@ -838,6 +838,8 @@ class NeonatalSeizureGuardian:
             freq_lock = np.full(bip.shape[1], 0.5, dtype=np.float64)
         if update_prev_spec and spec_norm is not None:
             self._prev_spec = spec_norm
+            self._last_spec_norm = spec_norm
+            self._last_e_sz_pw = e_sz_pw
 
         # Automatic ECG & Respiration bleed-through spectral rejection
         art_penalty = np.ones(bip.shape[1], dtype=np.float64)
@@ -983,6 +985,9 @@ class NeonatalSeizureGuardian:
         self._step_count = 0
         self._hist_scores = []
         self._sustained_streak = 0
+        self._evol_spec_hist = []
+        self._evol_rms_hist = []
+        self._evol_sp_hist = []
         self._calibrated = True
         return {
             "calibrated": True,
@@ -1062,6 +1067,36 @@ class NeonatalSeizureGuardian:
             self._sustained_streak = max(0, self._sustained_streak - 2)
         if self._sustained_streak >= 8:
             sustained_score += 1.30 * min(1.0, (self._sustained_streak - 7) / 6.0)
+
+        # v4.5.0 ACNS Spectral Evolution & Spatial Focus Stability (strictly causal, 20s ring buffer):
+        # True cortical seizures stay spatially anchored to a focus (low dSp) while their spectrum evolves
+        # over 20s (dL = lock_4s - lock_20s > 0.03); erratic bedside artifacts (rocking, wire jiggle) jump
+        # spatially (high dSp & dAmp) with zero spectral evolution and low cross-channel coherence.
+        snorm = getattr(self, "_last_spec_norm", None)
+        epw = getattr(self, "_last_e_sz_pw", None)
+        if snorm is not None and epw is not None:
+            sp_vec = epw / (float(np.linalg.norm(epw)) + 1e-12)
+            self._evol_spec_hist.append(snorm)
+            self._evol_rms_hist.append(rms_ch)
+            self._evol_sp_hist.append(sp_vec)
+            if len(self._evol_spec_hist) > 6:
+                self._evol_spec_hist.pop(0)
+                self._evol_rms_hist.pop(0)
+                self._evol_sp_hist.pop(0)
+            if len(self._evol_spec_hist) >= 6 and self._evol_spec_hist[-1].shape == self._evol_spec_hist[-6].shape:
+                k_ev = min(2, len(epw))
+                top_ev = np.argsort(epw)[-k_ev:]
+                l4 = float(np.mean(np.sum(self._evol_spec_hist[-1][:, top_ev] * self._evol_spec_hist[-2][:, top_ev], axis=0)))
+                l20 = float(np.mean(np.sum(self._evol_spec_hist[-1][:, top_ev] * self._evol_spec_hist[-6][:, top_ev], axis=0)))
+                dL = max(0.0, l4 - l20)
+                dAmp = float(np.mean(np.abs(np.log((self._evol_rms_hist[-1][top_ev] + 1e-3) / (self._evol_rms_hist[-6][top_ev] + 1e-3)))))
+                dSp = float(1.0 - np.clip(np.dot(self._evol_sp_hist[-1], self._evol_sp_hist[-6]), 0.0, 1.0))
+                if l4 >= 0.58 and dL > 0.03 and dSp < 0.22 and sustained_score >= 2.4:
+                    sustained_score += 0.65 * min(1.0, (dL - 0.03) / 0.10) * (1.0 - min(1.0, max(0.0, dSp - 0.14) / 0.10))
+                if dSp > 0.30 and dAmp > 0.50 and dL < 0.025 and top_coh < 0.55:
+                    pen = 1.0 - 0.45 * min(1.0, (dSp - 0.30) / 0.16) * min(1.0, (dAmp - 0.50) / 0.35)
+                    sustained_score *= pen
+
         self._step_count += 1
 
         # Non-circular structure-gated causal adaptive baseline
