@@ -165,7 +165,7 @@ def load_edf(path: Path) -> Tuple[np.ndarray, List[str], Dict[str, object]]:
         raise ValueError(f"No waveform channels found in EDF: {path}")
     target_n = max(n_samp[i] for i in keep)
     rec_samples = sum(n_samp)
-    data = np.frombuffer(raw[header_bytes:], dtype="<i2")
+    payload = raw[header_bytes:]; data = np.frombuffer(payload[: len(payload) - (len(payload) % 2)], dtype="<i2")
     if n_records <= 0:
         n_records = len(data) // rec_samples
     n_records = min(n_records, len(data) // rec_samples)

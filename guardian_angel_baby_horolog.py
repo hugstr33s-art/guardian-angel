@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.1.0 — BabyHorologBattlegroup (Angel + 24-Angel Horolog Army Fusion).
+Guardian-Angel v4.2.0 — BabyHorologBattlegroup (Angel + 24-Angel Horolog Army Fusion).
 
 First-class bedside neonatal seizure & cortical-propagation monitor fusing:
-  1. Angel Core (`NeonatalSeizureGuardian v4.1.0`):
+  1. Angel Core (`NeonatalSeizureGuardian v4.2.0`):
      - 18-derivation Full Clinical Neonatal Montage (Double-Banana + Midline/Vertex + Transverse)
      - Narrowband (0.75-9.5 Hz) vs. Broadband (15-30 Hz) EMG/Crying Purity Gate
      - Band-limited Kinetic Line-Length + Disjoint-Electrode Cross-Channel Phase-Locking
@@ -40,7 +40,7 @@ from guardian_angel_io import load_any_timeseries
 from guardian_angel_pediatric_core import NeonatalSeizureGuardian
 from guardian_angel_vector_legion import HorologGearTrainCommand
 
-VERSION = "4.1.0"
+VERSION = "4.2.0"
 
 # 24 dedicated 6-channel cortical/autonomic Angels per NICU bed (4 theaters x 6 Angels)
 BABY_HOROLOG_THEATERS: Tuple[str, ...] = (
@@ -51,7 +51,7 @@ BABY_HOROLOG_THEATERS: Tuple[str, ...] = (
 )
 
 # Each entry: (unit_key, display_name, theater_idx, preferred_6_bipolar_indices_mod_n_bip)
-# Canonical 18-derivation index map in NeonatalSeizureGuardian v4.1.0:
+# Canonical 18-derivation index map in NeonatalSeizureGuardian v4.2.0:
 #  0:Fp1-F3  1:F3-C3  2:C3-P3  3:P3-O1
 #  4:Fp2-F4  5:F4-C4  6:C4-P4  7:P4-O2
 #  8:F7-T3   9:T3-T5 10:F8-T4 11:T4-T6
@@ -282,13 +282,13 @@ class BabyHorologBattlegroup:
                 self._army_ll_med = 0.15 * self._army_ll_med + 0.85 * rm
                 self._army_ll_mad = 0.15 * self._army_ll_mad + 0.85 * rma
 
-        # Fused Battlegroup score
-        angel_inst = float(r_angel["instant_score"])
-        fused_inst = (1.0 - 0.5 * self.army_weight) * angel_inst + self.army_weight * army_clean_z
-        self._hist_fused.append(fused_inst)
+        # Fused Battlegroup score (inherits Angel v4.2.0 Theta-Alpha + sustained-discharge escalation)
+        self._hist_fused.append(army_clean_z)
         if len(self._hist_fused) > self.persistence_windows:
             self._hist_fused = self._hist_fused[-self.persistence_windows:]
-        fused_score = float(np.median(self._hist_fused))
+        army_sust = float(np.median(self._hist_fused))
+        angel_sust = float(r_angel["seizure_score"])
+        fused_score = (1.0 - 0.5 * self.army_weight) * angel_sust + self.army_weight * army_sust
 
         # Bedside localization: top-3 hottest Angels by unified/kinetic score
         unit_rank_score = 0.55 * self.army.last_ll_z + 0.35 * self.army.last_unified_z + 0.10 * self.army.last_slowing_z
