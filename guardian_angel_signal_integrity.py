@@ -669,17 +669,23 @@ class SignalIntegrityMonitor:
         else:
             tier = "CALM"
 
-        # Alarm-gated slow EMA baseline tracking for multi-hour non-stationary streams:
-        # Gently tracks harmless thermal/baseline wander ONLY during CALM/WATCH frames
-        # and freezes completely during ELEVATED, HIGH, LEAD_INVERSION_ALERT, or LEAD_OFF_FLATLINE.
+        # Layer-2 Secondary Polarity-Even Rolling Watcher (strictly invariant to pure x -> -x flips)
+        even_repeat_rms = float(cmp["even_repeat_rms"])
+        watcher_even_z = max(0.0, (even_repeat_rms - self.base_even_med) / self.base_even_mad)
+
+        # Alarm- and Watcher-gated slow EMA baseline tracking for multi-hour non-stationary streams:
+        # Gently tracks harmless thermal/baseline wander during CALM/WATCH frames, or at half-rate
+        # when the polarity-even watcher confirms zero waveform/coupling change (pure DC warmup).
+        # Freezes completely during real waveform shifts, lead inversions, or flatlines.
+        _pure_dc_warmup = (watcher_even_z < 1.0 and rms_z < 1.5)
         if (
             self.ema_alpha > 0.0
-            and tier in ("CALM", "WATCH")
+            and (tier in ("CALM", "WATCH") or _pure_dc_warmup)
             and not cur_sig.flat_channels
             and not inv["inversion_detected"]
             and cur_sig.active_lags == self.ref_sig.active_lags
         ):
-            a = self.ema_alpha
+            a = self.ema_alpha if tier in ("CALM", "WATCH") else (0.5 * self.ema_alpha)
             b = 1.0 - a
             self.ref_mean = b * self.ref_mean + a * cur_sig.win_mean
             self.ref_std = b * self.ref_std + a * np.maximum(cur_sig.win_std, self.ref_std * 0.5)
@@ -725,9 +731,6 @@ class SignalIntegrityMonitor:
             ch_vals.append((val, ci, cname))
         top_val, top_idx, top_name = max(ch_vals, key=lambda t: t[0]) if ch_vals else (0.0, 0, "ch0")
 
-        # Layer-2 Secondary Polarity-Even Rolling Watcher (strictly invariant to pure x -> -x flips)
-        even_repeat_rms = float(cmp["even_repeat_rms"])
-        watcher_even_z = max(0.0, (even_repeat_rms - self.base_even_med) / self.base_even_mad)
         cur_even_vec = (
             np.concatenate([cur_a.even_corr.ravel(), cur_a.odd_cross.ravel()])
             if cur_a.even_corr.size > 0 else np.zeros(1, dtype=np.float64)
