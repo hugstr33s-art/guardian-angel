@@ -1,6 +1,6 @@
-# Guardian-Angel v2.6.0
+# Guardian-Angel v2.7.0
 
-**A free, open-source, zero-training monitor and artifact filter for medical waveforms and every physical sensor that protects lives — written in pure Python + NumPy.**
+**A free, open-source, zero-training monitor and artifact filter protecting Human, Planetary/Infrastructure, and AI safety across 43 divisions — written in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -104,12 +104,15 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 | | `gait-watch` | Parkinson's Freezing-of-Gait & Rehab (IMU + sEMG) |
 | | `metabolic-watch` | Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA) |
 
-### 14 Public & Life-Safety Physical Sensor Divisions (31 Total Divisions)
+### 26 Public, Planetary, Worker & AI Safety Divisions (43 Total Divisions)
 
 - **Zero-Config Any File (CSV / TSV / NPY / EDF / PhysioNet WFDB16):** `--monitor any-sensor --csv your_file.csv`
 - **Public & Life-Safety Infrastructure:** `water-watch` (drinking water/pipelines/chemical safety), `wildfire-watch` (wildfire ignition/air quality/hazmat gas), `rail-watch` (hotbox bearings/axles/transit), `hydro-watch` (flash floods/levees/landslides), `coldchain-watch` (vaccines/blood banks/food safety), `plant-watch` (boilers/pressure vessels/thermal plants).
+- **Public Health, Disasters & Indoor Safety:** `epidemic-watch` (wastewater & syndromic outbreak early warning), `ocean-watch` (NOAA DART tsunami buoys & volcano-ocean telemetry), `hazard-net-watch` (EW4All / disaster-network self-health), `indoor-safety-watch` (school/home radon, CO & low-cost IoT air).
+- **Extreme Human Safety & First Responders:** `mine-watch` (underground gas/roof strain), `lifesupport-watch` (cabin/submersible/hyperbaric), `responder-watch` (firefighter/EMT biometrics + SCBA), `elder-watch` (solo-living heat/cold/CO/fall safety).
+- **AI Safety, Continuity & Embodied Defense:** `ai-runtime-watch` (LLM/agent cognitive drift, entropy & latency), `ai-hardware-watch` (GPU/NPU die temp, HBM ECC, VRM & UPS), `embodied-ai-watch` (robot/vehicle sensor-spoofing shield), `ai-memory-watch` (long-term memory & identity continuity).
 - **Core Physical & Industrial Divisions:** `industrial-watch` (pumps/turbines/SKAB), `grid-watch` (power grids), `battery-watch` (EV/thermal runaway), `aero-watch` (drones/aerospace/marine), `structural-watch` (bridges/dams/turbines), `seismic-watch` (geophysics/crustal), `robotics-watch` (actuators/encoders), `datacenter-watch` (server thermal/PDU).
-- **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor army` (all 31 divisions / 170 channels), `--monitor vector-fleet` (batch-vectorized high-density engine), `--monitor domain-bus`, `--monitor io-loader`.
+- **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor army` (all 43 divisions / 242 channels), `--monitor vector-fleet` (batch-vectorized high-density engine), `--monitor domain-bus`, `--monitor io-loader`.
 - **Optional Horolog Bridge:** `--monitor horolog` (100% optional; Guardian-Angel never requires downloading Horolog).
 
 ---
@@ -151,9 +154,10 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | `guardian_angel_domain_bus.py` | Universal pluggable N-domain bus + causal baseline contamination guard + HTML reports. |
 | `guardian_angel_medical_specialties.py` | 10 expanded medical specialty definitions (bringing total to 17). |
 | `guardian_angel_sensor_domains.py` | 14 life-safety physical sensor divisions + `--monitor any-sensor` + Fleet-Prior CLI. |
+| `guardian_angel_human_ai_safety.py` | 12 Public-Health, Extreme-Human & AI Safety divisions (`epidemic` → `ai-memory`). |
 | `guardian_angel_io.py` | Zero-dependency CSV/TSV/NPY/NPZ/EDF/PhysioNet WFDB16 loader + NaN packet-dropout guard. |
 | `guardian_angel_vector_fleet.py` | Batch-vectorized `(N, T, C)` pure-NumPy fleet engine (1,000–10,000+ streams). |
-| `guardian_angel_army.py` | 4-tier hierarchical command bus (31 divisions / 170 channels) + ceiling test. |
+| `guardian_angel_army.py` | 4-tier hierarchical command bus (43 divisions / 242 channels) + ceiling test. |
 | `benchmark_v25_ironclad.py` | Reproducible blind, adversarial, SNR, startup-contamination, and null-control benchmark. |
 | `run_all_self_tests.py` | Runs the complete core and full self-test suite. |
 | `guardian_angel_horolog_bridge.py` | Optional bridge to public [Horolog-312](https://github.com/hugstr33s-art/horolog-312) (never required). |
@@ -161,8 +165,9 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 ---
 
 <details>
-<summary><strong>Detailed Version History (v2.6.0 down to v1.3.0)</strong></summary>
+<summary><strong>Detailed Version History (v2.7.0 down to v1.3.0)</strong></summary>
 
+- **v2.7.0:** Expanded to **43 Total Divisions (242 simultaneous channels)** by adding `guardian_angel_human_ai_safety.py`: 4 Public-Health/Disaster/Indoor divisions (`epidemic-watch`, `ocean-watch`, `hazard-net-watch`, `indoor-safety-watch`), 4 Extreme-Human/Responder divisions (`mine-watch`, `lifesupport-watch`, `responder-watch`, `elder-watch`), and 4 AI Safety & Continuity divisions (`ai-runtime-watch`, `ai-hardware-watch`, `embodied-ai-watch`, `ai-memory-watch`). Verified 9/9 standalone core tests.
 - **v2.6.0:** Expanded to **31 Divisions (17 Medical + 14 Public/Life-Safety Physical Sensors: `water-watch`, `wildfire-watch`, `rail-watch`, `hydro-watch`, `coldchain-watch`, `plant-watch`)**; added zero-dependency `guardian_angel_io.py` (CSV/TSV/NPY/EDF/PhysioNet WFDB16 + `SIGNAL_DROPOUT_NAN` packet-dropout guard); wired **Healthy-Fleet Reference Envelope** (`--save-prior` / `--prior-envelope`) directly into `UniversalDomainMonitor` & `NDomainMetaBus`; upgraded Velocity-Gated EMA cutting `anomaly-free.csv` false `HIGH` to `11.27%` (`ema=0.03`) / `0.00%` (`ema=0.08`); made `run_all_self_tests.py` standalone-first (8/8 green in 3.5s with zero sibling repos).
 - **v2.5.1:** Added `benchmark_v25_ironclad.py` & `benchmark_v25_ironclad_results.json` proving blind SKAB detection (onset hidden), 3 startup contamination regimes (including 100% in-fault fleet-reference catch `33/33`), adversarial spoofing, +20 dB → 0 dB SNR curve, vectorized real-SKAB accuracy/speed, and shuffled-label null control.
 - **v2.5.0:** Added `guardian_angel_vector_fleet.py` (~495× batch-vectorized pure-NumPy dual-layer engine), tested up to 10,000 synthetic 6-ch streams (`60,000` channels) at `23.71 Hz` on 2 CPU cores.

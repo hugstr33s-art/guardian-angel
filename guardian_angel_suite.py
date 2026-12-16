@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.6.0"
-ENGINE_VERSION = "2.6.0-final"
+VERSION = "2.7.0"
+ENGINE_VERSION = "2.7.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -51,15 +51,29 @@ MONITORS = {
     "hydro-watch":      ("Hydro-Watch: Flash Flood, Levee & Landslide Warning (Stage/Pore/Tilt)",   ["guardian_angel_sensor_domains.py", "--division", "hydro-watch"]),
     "coldchain-watch":  ("ColdChain-Watch: Vaccine, Blood Bank & Food Cold-Chain Integrity",        ["guardian_angel_sensor_domains.py", "--division", "coldchain-watch"]),
     "plant-watch":      ("Plant-Watch: Boiler, Pressure Vessel & Thermal Plant Safety",             ["guardian_angel_sensor_domains.py", "--division", "plant-watch"]),
+    # 12 Human Public-Health, Extreme-Environment & AI Safety Divisions (v2.7.0)
+    "epidemic-watch":      ("Epidemic-Watch: Wastewater & Syndromic Outbreak Early Warning",           ["guardian_angel_human_ai_safety.py", "--division", "epidemic-watch"]),
+    "ocean-watch":         ("Ocean-Watch: Deep-Ocean Tsunami Buoys & Volcano-Ocean Telemetry",         ["guardian_angel_human_ai_safety.py", "--division", "ocean-watch"]),
+    "hazard-net-watch":    ("HazardNet-Watch: Early-Warning Sensor Network Self-Health (EW4All)",      ["guardian_angel_human_ai_safety.py", "--division", "hazard-net-watch"]),
+    "indoor-safety-watch": ("IndoorSafety-Watch: School & Home Radon, CO & Low-Cost IoT Air Safety",   ["guardian_angel_human_ai_safety.py", "--division", "indoor-safety-watch"]),
+    "mine-watch":          ("Mine-Watch: Underground Mining & Confined-Space Gas/Roof Safety",         ["guardian_angel_human_ai_safety.py", "--division", "mine-watch"]),
+    "lifesupport-watch":   ("LifeSupport-Watch: Cabin, Submersible & Hyperbaric Life-Support",         ["guardian_angel_human_ai_safety.py", "--division", "lifesupport-watch"]),
+    "responder-watch":     ("Responder-Watch: Firefighter & First-Responder Biometrics + SCBA",        ["guardian_angel_human_ai_safety.py", "--division", "responder-watch"]),
+    "elder-watch":         ("Elder-Watch: Solo-Living Heat/Cold Stress, CO & Fall Safety",             ["guardian_angel_human_ai_safety.py", "--division", "elder-watch"]),
+    "ai-runtime-watch":    ("AI-Runtime-Watch: LLM / Agent Cognitive Drift, Entropy & Latency",        ["guardian_angel_human_ai_safety.py", "--division", "ai-runtime-watch"]),
+    "ai-hardware-watch":   ("AI-Hardware-Watch: GPU/NPU Die Temp, HBM ECC, VRM & UPS Survival",        ["guardian_angel_human_ai_safety.py", "--division", "ai-hardware-watch"]),
+    "embodied-ai-watch":   ("Embodied-AI-Watch: Autonomous Robot & Vehicle Sensor-Spoofing Shield",    ["guardian_angel_human_ai_safety.py", "--division", "embodied-ai-watch"]),
+    "ai-memory-watch":     ("AI-Memory-Watch: Long-Term Memory, Retrieval & Identity Continuity",      ["guardian_angel_human_ai_safety.py", "--division", "ai-memory-watch"]),
     "any-sensor":       ("Zero-Config Any-Sensor Monitor (CSV/TSV/NPY/EDF/WFDB + Fleet Prior)",     ["guardian_angel_sensor_domains.py"]),
     "io-loader":        ("Universal File Loader & NaN-Dropout Inspector (CSV/TSV/NPY/EDF/WFDB16)",  ["guardian_angel_io.py"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
-    "army":             ("Guardian-Angel Army (31 Divisions / 170 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
+    "army":             ("Guardian-Angel Army (43 Divisions / 242 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
     "integrity":        ("Signal Integrity v2.6 (Dual-Layer + NaN-Dropout + Velocity-Gated EMA) (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
     "specialties":      ("All 10 Expanded Medical Specialties Registry & Self-Test",                ["guardian_angel_medical_specialties.py"]),
     "sensor-domains":   ("All 14 Universal Physical & Life-Safety Sensor Divisions Registry & Self-Test",          ["guardian_angel_sensor_domains.py"]),
+    "human-ai-safety":  ("All 12 Human Public-Health, Extreme-Env & AI Safety Divisions Self-Test",    ["guardian_angel_human_ai_safety.py"]),
     "meta":             ("Tier-2 Hierarchical Meta-Supervisor (420 Clocks + tau_coherence)",        ["guardian_angel_meta_supervisor.py"]),
     "squad":            ("4-Unit Collaborative Squad (1,680 Clocks)",                               ["guardian_angel_squad_gauntlet.py"]),
     "council":          ("12-Angel Collaborative Council (5,040 Clocks, Organ-Agnostic)",           ["guardian_angel_12_council.py"]),
@@ -80,7 +94,7 @@ def main():
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (31-Division Army: 17 Medical + 14 Life-Safety Physical Sensors + Any-CSV + Optional Horolog-312 General)")
+        print(f"Guardian-Angel v{VERSION} (43-Division Army: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-CSV + Optional Horolog-312 General)")
         return
 
     if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):
