@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.2"
+VERSION = "2.9.3"
 
 
 def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
@@ -121,16 +121,57 @@ DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] =
 }
 
 
+def _normalize_channel_key(name: str) -> str:
+    """Normalize real-world hospital/sensor headers (e.g. 'SpO2 (%)', 'Heart Rate', 'FHR (bpm)')."""
+    s = name.strip().lower()
+    # Strip parenthesized or bracketed units like '(bpm)', '(%)', '[mmHg]'
+    import re as _re
+    s = _re.sub(r"[\(\[].*?[\)\]]", "", s).strip()
+    s = _re.sub(r"[\s\-]+", "_", s).strip("_")
+    aliases = {
+        "heart_rate": "hr",
+        "pulse_rate": "pulse",
+        "fetal_heart_rate": "fhr",
+        "fhr_bpm": "fhr",
+        "respiratory_rate": "resp",
+        "breathing_rate": "resp",
+        "oxygen_saturation": "spo2",
+        "spo2_pct": "spo2",
+        "systolic_bp": "sbp",
+        "diastolic_bp": "dbp",
+        "carbon_monoxide": "co_ppm",
+    }
+    return aliases.get(s, s)
+
+
+def _max_consecutive(mask: np.ndarray) -> int:
+    best = 0
+    cur = 0
+    for v in mask:
+        if v:
+            cur += 1
+            if cur > best:
+                best = cur
+        else:
+            cur = 0
+    return best
+
+
 def check_hard_safety_bounds(
     window: np.ndarray,
     channel_names: Sequence[str],
     custom_bounds: Optional[Dict[str, Tuple[Optional[float], Optional[float]]]] = None,
+    min_consec_samples: int = 4,
 ) -> List[str]:
-    """Return list of breached hard life-safety limits (low or high) on real-unit telemetry."""
+    """
+    Return list of breached hard life-safety limits (low or high) on real-unit telemetry.
+    Triggers on EITHER >= 25% of window OR >= min_consec_samples consecutive samples
+    (so a sudden 5-second cardiac arrest or toxic gas spike at the end of a 60s window is NEVER missed!).
+    """
     bounds = dict(DEFAULT_LIFE_SAFETY_BOUNDS)
     if custom_bounds:
         for k, v in custom_bounds.items():
-            bounds[k.strip().lower()] = v
+            bounds[_normalize_channel_key(k)] = v
     arr = np.asarray(window, dtype=np.float64)
     if arr.ndim == 1:
         arr = arr[:, None]
@@ -138,7 +179,7 @@ def check_hard_safety_bounds(
     for i, ch in enumerate(channel_names):
         if i >= arr.shape[1]:
             break
-        key = ch.strip().lower()
+        key = _normalize_channel_key(ch)
         if key not in bounds:
             continue
         lo, hi = bounds[key]
@@ -146,10 +187,15 @@ def check_hard_safety_bounds(
         fin = col[np.isfinite(col)]
         if fin.size == 0:
             continue
-        if lo is not None and float(np.mean(fin <= lo)) >= 0.25:
-            breaches.append(f"{ch}<={lo} (min={float(np.min(fin)):.1f})")
-        if hi is not None and float(np.mean(fin >= hi)) >= 0.25:
-            breaches.append(f"{ch}>={hi} (max={float(np.max(fin)):.1f})")
+        req_run = min(min_consec_samples, max(1, fin.size))
+        if lo is not None:
+            m_lo = fin <= lo
+            if float(np.mean(m_lo)) >= 0.25 or _max_consecutive(m_lo) >= req_run:
+                breaches.append(f"{ch}<={lo} (min={float(np.min(fin)):.1f})")
+        if hi is not None:
+            m_hi = fin >= hi
+            if float(np.mean(m_hi)) >= 0.25 or _max_consecutive(m_hi) >= req_run:
+                breaches.append(f"{ch}>={hi} (max={float(np.max(fin)):.1f})")
     return breaches
 
 

@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.2"
+VERSION = "2.9.3"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -228,15 +228,21 @@ class BirthGuardian:
         severe_brady_frac = float(np.mean(valid < 80.0))
         score = float((deep_decel / 5.0) + (rel_decel / 5.0) + 2.0 * tachy_frac)
 
-        # Red-team safety check: terminal 0-bpm / signal loss in final 2 minutes MUST escalate to CRITICAL!
+        # Separate post-delivery belt removal (sudden cliff to 0 from normal FHR) from true terminal bradycardia -> 0 arrest!
         end_n = min(len(fhr_clean), int(120 * self.fs_hz))
         end_loss_frac = float(np.mean(~np.isfinite(fhr_clean[-end_n:]))) if end_n > 0 else 0.0
-        if severe_brady_frac >= 0.15 or extreme_tachy_frac >= 0.15 or end_loss_frac >= 0.75:
+        pre_end = fhr_clean[-int(300 * self.fs_hz):-end_n] if len(fhr_clean) > int(300 * self.fs_hz) else valid
+        pre_end_v = pre_end[np.isfinite(pre_end)]
+        preceded_by_brady = (pre_end_v.size > 0 and float(np.median(pre_end_v[-int(60 * self.fs_hz):])) < 110.0)
+        terminal_signal_loss = bool(end_loss_frac >= 0.75)
+        if severe_brady_frac >= 0.15 or extreme_tachy_frac >= 0.15 or (terminal_signal_loss and preceded_by_brady):
             tier = "CRITICAL"
         elif score >= 2.50:
             tier = "HIGH"
         elif score >= 1.50:
             tier = "ELEVATED"
+        elif terminal_signal_loss:
+            tier = "CHECK_PATIENT_AND_PROBE"
         elif score >= 0.85:
             tier = "WATCH"
         else:
@@ -464,11 +470,18 @@ class ICUHypoxiaGuardian:
             if hr_fin.size > 0:
                 hr_min = float(np.min(hr_fin))
                 hr_max = float(np.max(hr_fin))
-                if float(np.mean(hr_fin <= 5.0)) >= 0.25:
+                def _consec(m: np.ndarray) -> int:
+                    b = c = 0
+                    for v in m:
+                        c = c + 1 if v else 0
+                        if c > b: b = c
+                    return b
+                req = min(4, max(1, hr_fin.size))
+                if float(np.mean(hr_fin <= 5.0)) >= 0.25 or _consec(hr_fin <= 5.0) >= req:
                     hr_flag = ("CRITICAL", "CRITICAL_ZERO_BPM_CHECK_PATIENT")
-                elif float(np.mean(hr_fin >= self.hr_crit_high)) >= 0.25:
+                elif float(np.mean(hr_fin >= self.hr_crit_high)) >= 0.25 or _consec(hr_fin >= self.hr_crit_high) >= req:
                     hr_flag = ("CRITICAL", "CRITICAL_EXTREME_TACHYCARDIA")
-                elif float(np.mean((hr_fin > 5.0) & (hr_fin <= self.hr_crit_low))) >= 0.25:
+                elif float(np.mean((hr_fin > 5.0) & (hr_fin <= self.hr_crit_low))) >= 0.25 or _consec((hr_fin > 5.0) & (hr_fin <= self.hr_crit_low)) >= req:
                     hr_flag = ("CRITICAL", "CRITICAL_SEVERE_BRADYCARDIA")
 
         spo2 = arr[:, self.spo2_idx]
