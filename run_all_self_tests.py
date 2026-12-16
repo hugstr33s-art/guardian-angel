@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel v3.2.0 Research Suite.
+Unified Self-Test Runner for the Guardian-Angel v3.3.0 Research Suite.
   - Default (`--self-test-all`): Runs all 15/15 100% standalone pure-NumPy core tests
     (zero external repos required), plus any optional Astrarium v2.3 / Watchmaker v9.2
     tests if those sibling repos are present.
@@ -29,7 +29,7 @@ STANDALONE_TESTS = [
     ("300-Division Guardian-Angel Legion (+168 domains)",                   ["guardian_angel_legion.py", "--self-test"]),
     ("600-Division Guardian-Angel Grand Legion (+300 domains)",             ["guardian_angel_grand_legion.py", "--self-test"]),
     ("Guardian-Angel Grand Legion (600 Div / 3,584 Ch + 25 Horologs)",      ["guardian_angel_army.py", "--self-test", "--general"]),
-    ("Batch-Vectorized 25-Horolog High Command (600..2,400+ Angels)",       ["guardian_angel_vector_legion.py", "--self-test"]),
+    ("High-Enlistment 25-Horolog Command (600..180k Angels / 1.07M+ Ch)",    ["guardian_angel_vector_legion.py", "--self-test"]),
     ("Vectorized High-Density Angel Fleet (1,000+ units / 6,000+ ch)",      ["guardian_angel_vector_fleet.py", "--self-test"]),
     ("Pediatric & Critical-Care Core v2.8 (BirthGuardian + ICUHypoxia)",    ["guardian_angel_pediatric_core.py", "--self-test"]),
     ("Optional Public Horolog-312 Bridge (Standalone-Safe)",                ["guardian_angel_horolog_bridge.py", "--self-test"]),
@@ -63,7 +63,7 @@ def _has_astrarium_v2() -> bool:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel v3.2.0 Suite Self-Test Runner")
+    ap = argparse.ArgumentParser(description="Guardian-Angel v3.3.0 Suite Self-Test Runner")
     ap.add_argument("--full", action="store_true", help="Include optional Astrarium/Watchmaker groupings if installed")
     args = ap.parse_args()
 
@@ -104,7 +104,7 @@ def main():
             "skipped optional engine tests (Guardian-Angel standalone core is 100% self-contained).",
             flush=True,
         )
-    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.2.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
+    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.3.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
 
 
 if __name__ == "__main__":

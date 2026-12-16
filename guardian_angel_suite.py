@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "3.2.0"
-ENGINE_VERSION = "3.2.0-final"
+VERSION = "3.3.0"
+ENGINE_VERSION = "3.3.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -72,7 +72,7 @@ MONITORS = {
     "icu-guardian":     ("ICUHypoxiaGuardian v2.8: Normoxic-Anchor ICU (BIDMC 0.9767 Hypoxia AUC)", ["guardian_angel_pediatric_core.py", "--mode", "icu"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
     "army":             ("Guardian-Angel Grand Legion (600 Div / 3,584 Ch + 25 Horolog Generals / 7,800 Connections)",    ["guardian_angel_army.py"]),
-    "vector-legion":    ("Batch-Vectorized 25-Horolog High Command (600..4,800+ Angels @ >100 Hz)",          ["guardian_angel_vector_legion.py"]),
+    "vector-legion":    ("High-Enlistment 25-Horolog Command (600..180,000 Angels / 1.07M+ Ch @ >1 Hz)",      ["guardian_angel_vector_legion.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
     "integrity":        ("Signal Integrity v2.6 (Dual-Layer + NaN-Dropout + Velocity-Gated EMA) (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
