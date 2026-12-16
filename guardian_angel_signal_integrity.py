@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v1.3.0 — Standalone Signal Integrity & Signed-Symmetry Monitor
+Guardian-Angel v1.3.1 — Standalone Signal Integrity & Signed-Symmetry Monitor
 =============================================================================
 Pure-NumPy, strictly causal, zero-training monitor built for real-world noisy
 physiological (ECG, PPG, EEG, Resp, ICU vitals) and industrial sensor streams.
 
-Solves four real-world monitoring failure modes:
+Solves five real-world monitoring failure modes:
   1. Noise-Resilient 4-Symmetry Separation (Z_2 x Z_2 via RMS aggregation):
      Distinguishes Repeat (I), Global Polarity (-X), Time Reversal (X[-t]),
      and Both (-X[-t]) down to 0 dB SNR where L_inf peak residuals collapse.
-  2. Silent Single-Lead & Multi-Lead Inversion Detection:
-     Solves exact per-channel sign vectors s in {-1, +1}^C from signed
-     cross-channel covariance & odd-order temporal skewness — catching single-
-     channel swaps even when global 4-pattern residuals stay quiet, AND
-     resolving combined single-channel flip + time reversal (S * X[-t]) by
-     checking both +S and -S against the time-reversed template.
-  3. Crash-Free Short-Window Graceful Degradation (T = 16 .. 128+ samples):
-     Dynamically adapts multi-scale lags to buffer length with monotonic
-     coverage reporting and zero crashes on rapid-onset short buffers.
-  4. Orthogonal Even/Odd Parity Drift Lens:
-     Decomposes multi-scale temporal energy into T-even (symmetric) and T-odd
-     (time-irreversible / antisymmetric) components for early drift detection.
+  2. DC-Safe Silent Single-Lead & Multi-Lead Inversion Detection:
+     Per-window mean-centering prevents DC offsets from clipping inverted leads,
+     solving exact per-channel sign vectors s in {-1, +1}^C across both +s and -s
+     under forward (t=+1) and reversed (t=-1) time — catching single-channel
+     lead swaps and combined flip + time reversal (S * X[-t]).
+  3. Instant Lead-Off / Sensor Flatline Guardrail (LEAD_OFF_FLATLINE):
+     Detects dead/disconnected channels immediately (std < 1e-4 * ref_std)
+     without letting flat channels hide behind multi-channel RMS averages.
+  4. Crash-Free Short-Window Graceful Degradation (T = 16 .. 128+ samples):
+     Dynamically adapts multi-scale lags to buffer length with strictly
+     monotonic coverage reporting and zero crashes on rapid-onset short buffers.
+  5. Bounded Home-Anchored Drift & Orthogonal Even/Odd Parity Lens:
+     Separates shape/symmetry drift (detrended per window so harmless slow DC
+     wander never triggers cubic explosions) from bounded Huber-compressed DC
+     mean/scale shift and T-even / T-odd parity shift.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 Authors: Christopher Daniel Kelley and Soren.
@@ -34,13 +37,12 @@ import html as html_lib
 import json
 import math
 import os
-import sys
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 DEFAULT_LAGS = (1, 2, 4, 8, 12, 16, 24, 32)
 EPS = 1e-12
 
@@ -52,28 +54,21 @@ class SymmetrySignature:
     n_channels: int
     active_lags: Tuple[int, ...]
     coverage_ratio: float
-    # T-even (invariant under time reversal, flips off-diag under single-ch flip, invariant under -X):
-    # Shape: (n_lags, C, C)
+    # Per-window DC mean and std (for bounded drift & flatline detection)
+    win_mean: np.ndarray
+    win_std: np.ndarray
+    flat_channels: Tuple[int, ...]
+    # T-even symmetric lag cross-correlation: (n_lags, C, C)
     even_corr: np.ndarray
-    # T-odd cross-channel antisymmetric lag correlation: 0.5 * (C_lag - C_lag^T)
-    # Flips sign under time reversal; flips off-diag under single-ch flip; invariant under -X.
-    # Shape: (n_lags, C, C)
+    # T-odd antisymmetric lag cross-correlation: (n_lags, C, C)
     odd_cross: np.ndarray
-    # Signed 1st-order temporal skewness E[(x(t+lag) - x(t))^3] / std^3:
-    # Flips sign under BOTH polarity (-X) AND time reversal (X[-t]); invariant under (-X[-t])!
-    # Shape: (n_lags, C)
+    # Signed temporal increment skewness E[(z(t+lag) - z(t))^3] / std^3: (n_lags, C)
     odd_skew: np.ndarray
-    # Signed third-order amplitude skewness E[x(t)^3] / std^3:
-    # Flips sign under polarity (-X), invariant under time reversal (X[-t])!
-    # Shape: (C,)
+    # Signed amplitude skewness E[z(t)^3]: (C,)
     amp_skew: np.ndarray
-    # Cross-channel third-order polarity anchor E[x_i(t)^2 * x_j(t)]:
-    # Flips sign under polarity (-X) and on channel j under single-ch flip, invariant under X[-t].
-    # Shape: (C, C)
+    # Cross-channel cubic polarity anchor E[z_i^2 * z_j]: (C, C)
     cubic_cross: np.ndarray
-    # Lagged third-order time-odd cross moment E[x_i(t)^2 * x_j(t+lag) - x_i(t+lag)^2 * x_j(t)]:
-    # Flips sign under BOTH polarity (-X) AND time reversal (X[-t]).
-    # Shape: (n_lags, C, C)
+    # Lagged third-order time-odd cross moment: (n_lags, C, C)
     cubic_odd: np.ndarray
     # Orthogonal energy split
     even_energy: float
@@ -81,37 +76,46 @@ class SymmetrySignature:
     even_fraction: float
 
 
-def _standardize_window(
+def _standardize_for_symmetry(
     X: np.ndarray,
-    ref_mean: Optional[np.ndarray] = None,
     ref_std: Optional[np.ndarray] = None,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Home-anchored (when ref stats provided) or per-window zero-mean unit-std scaling."""
+    continuous_mask: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Tuple[int, ...]]:
+    """
+    DC-safe per-window mean centering + scale normalization for signed symmetry.
+    - Always subtracts the window's OWN mean so inverted leads with DC offset
+      never slam into clip rails and harmless slow baseline wander never
+      causes cubic blow-up.
+    - Scales each channel by its own std (floored cleanly for flat channels)
+      so shape/skewness/correlation symmetries stay exact under gain/DC drift.
+    - Flags flatline / lead-off channels explicitly relative to ref_std.
+    """
     arr = np.asarray(X, dtype=np.float64)
     if arr.ndim == 1:
         arr = arr[:, None]
-    if ref_mean is None:
-        mean = np.mean(arr, axis=0)
+    win_mean = np.mean(arr, axis=0)
+    win_std = np.std(arr, axis=0)
+
+    if ref_std is not None:
+        r_std = np.asarray(ref_std, dtype=np.float64)
+        cont = np.ones(arr.shape[1], dtype=bool) if continuous_mask is None else np.asarray(continuous_mask, dtype=bool)
+        # Only flag flatline on genuinely continuous waveform channels (not quantized integer vitals like SpO2)
+        flat_mask = cont & (r_std > 1e-9) & (win_std <= np.maximum(EPS, 1e-4 * r_std))
     else:
-        mean = np.asarray(ref_mean, dtype=np.float64)
-    if ref_std is None:
-        std = np.std(arr, axis=0)
-    else:
-        std = np.asarray(ref_std, dtype=np.float64)
-    safe_std = np.where(std > EPS, std, 1.0)
-    Z = (arr - mean) / safe_std
-    # Guard flat channels cleanly
-    flat_mask = std <= EPS
-    if np.any(flat_mask):
-        Z[:, flat_mask] = 0.0
-    return Z, mean, safe_std
+        flat_mask = win_std <= EPS
+
+    flat_channels = tuple(int(i) for i in range(arr.shape[1]) if flat_mask[i])
+    safe_std = np.where(win_std > EPS, win_std, 1.0)
+    Z = (arr - win_mean) / safe_std
+    if np.any(win_std <= EPS):
+        Z[:, win_std <= EPS] = 0.0
+    return Z, win_mean, win_std, flat_channels
 
 
 def _select_active_lags(n_rows: int, candidate_lags: Sequence[int] = DEFAULT_LAGS) -> Tuple[int, ...]:
     """Select all lags that leave at least max(8, lag) paired samples — monotonic & crash-free."""
     max_lag = max(0, n_rows // 3)
-    active = tuple(int(l) for l in candidate_lags if 1 <= int(l) <= max_lag and (n_rows - int(l)) >= 8)
-    return active
+    return tuple(int(l) for l in candidate_lags if 1 <= int(l) <= max_lag and (n_rows - int(l)) >= 8)
 
 
 def extract_signature(
@@ -119,19 +123,19 @@ def extract_signature(
     candidate_lags: Sequence[int] = DEFAULT_LAGS,
     ref_mean: Optional[np.ndarray] = None,
     ref_std: Optional[np.ndarray] = None,
+    continuous_mask: Optional[np.ndarray] = None,
 ) -> SymmetrySignature:
-    """Extract a multi-scale Z_2 x Z_2 signed symmetry signature from window X (T, C)."""
-    Z, _, _ = _standardize_window(X, ref_mean=ref_mean, ref_std=ref_std)
+    """Extract a DC-safe, multi-scale Z_2 x Z_2 signed symmetry signature from window X (T, C)."""
+    del ref_mean  # Symmetry signature is DC-centered per window; DC shift is tracked separately
+    Z, win_mean, win_std, flat_channels = _standardize_for_symmetry(X, ref_std=ref_std, continuous_mask=continuous_mask)
     T, C = Z.shape
     active_lags = _select_active_lags(T, candidate_lags=candidate_lags)
     n_lags = len(active_lags)
     coverage_ratio = float(n_lags) / float(max(1, len(candidate_lags)))
 
-    # Amplitude skewness (T-even, P-odd)
-    # Soft-clip extreme spikes at 6 sigma so isolated outliers don't dominate cubic moments
+    # Soft-clip extreme isolated spikes at 6 sigma before cubic moments
     Zc = np.clip(Z, -6.0, 6.0)
     amp_skew = np.mean(Zc ** 3, axis=0)
-    # Cross-channel cubic moment E[z_i^2 * z_j] (T-even, P-odd in j)
     cubic_cross = (Zc ** 2).T @ Zc / max(1, T)
 
     if n_lags == 0:
@@ -140,6 +144,9 @@ def extract_signature(
             n_channels=C,
             active_lags=(),
             coverage_ratio=0.0,
+            win_mean=win_mean,
+            win_std=win_std,
+            flat_channels=flat_channels,
             even_corr=np.zeros((0, C, C), dtype=np.float64),
             odd_cross=np.zeros((0, C, C), dtype=np.float64),
             odd_skew=np.zeros((0, C), dtype=np.float64),
@@ -164,11 +171,9 @@ def extract_signature(
         even_corr[idx] = 0.5 * (C_lag + C_lag.T)
         odd_cross[idx] = 0.5 * (C_lag - C_lag.T)
         diff = B - A
-        # Normalized temporal increment skewness (flips under P and under T; invariant under PT)
         d_std = np.std(diff, axis=0)
         d_norm = np.where(d_std > EPS, diff / np.where(d_std > EPS, d_std, 1.0), 0.0)
         odd_skew[idx] = np.mean(d_norm ** 3, axis=0)
-        # Lagged third-order time-odd cross moment
         fwd = (A ** 2).T @ B / n_pair
         bwd = (B ** 2).T @ A / n_pair
         cubic_odd[idx] = 0.5 * (fwd - bwd)
@@ -185,6 +190,9 @@ def extract_signature(
         n_channels=C,
         active_lags=active_lags,
         coverage_ratio=coverage_ratio,
+        win_mean=win_mean,
+        win_std=win_std,
+        flat_channels=flat_channels,
         even_corr=even_corr,
         odd_cross=odd_cross,
         odd_skew=odd_skew,
@@ -198,22 +206,7 @@ def extract_signature(
 
 
 def _transform_signature(sig: SymmetrySignature, polarity: int = 1, time_rev: int = 1) -> Dict[str, np.ndarray]:
-    """
-    Exact algebraic action of Klein four-group Z_2 x Z_2 on the signature:
-      - polarity = -1: X -> -X
-      - time_rev = -1: X(t) -> X(-t)
-    Exact parities:
-      even_corr:   (P=+1, T=+1)
-      odd_cross:   (P=+1, T=-1)
-      odd_skew:    (P=-1, T=-1)  [since (-x(-t+lag) - -x(-t))^3 = (+(x(u)-x(u-lag)))^3 -> same as PT=+1!]
-                   Wait: let's verify exact sign:
-                   Under P: diff -> -diff, diff^3 -> -diff^3 (P = -1).
-                   Under T: B-A -> A-B = -(B-A), diff^3 -> -diff^3 (T = -1).
-                   Under PT: (-1)*(-1) = +1!
-      amp_skew:    (P=-1, T=+1)
-      cubic_cross: (P=-1, T=+1)
-      cubic_odd:   (P=-1, T=-1)
-    """
+    """Exact algebraic action of Klein four-group Z_2 x Z_2 on the signature."""
     p = float(polarity)
     t = float(time_rev)
     return {
@@ -237,6 +230,7 @@ def _align_signatures(ref: SymmetrySignature, cur: SymmetrySignature) -> Tuple[S
             C = s.n_channels
             return SymmetrySignature(
                 n_rows=s.n_rows, n_channels=C, active_lags=(), coverage_ratio=0.0,
+                win_mean=s.win_mean, win_std=s.win_std, flat_channels=s.flat_channels,
                 even_corr=np.zeros((0, C, C)), odd_cross=np.zeros((0, C, C)),
                 odd_skew=np.zeros((0, C)), amp_skew=s.amp_skew,
                 cubic_cross=s.cubic_cross, cubic_odd=np.zeros((0, C, C)),
@@ -246,6 +240,7 @@ def _align_signatures(ref: SymmetrySignature, cur: SymmetrySignature) -> Tuple[S
         return SymmetrySignature(
             n_rows=s.n_rows, n_channels=s.n_channels, active_lags=common,
             coverage_ratio=s.coverage_ratio,
+            win_mean=s.win_mean, win_std=s.win_std, flat_channels=s.flat_channels,
             even_corr=s.even_corr[idx], odd_cross=s.odd_cross[idx],
             odd_skew=s.odd_skew[idx], amp_skew=s.amp_skew,
             cubic_cross=s.cubic_cross, cubic_odd=s.cubic_odd[idx],
@@ -322,14 +317,17 @@ def solve_channel_inversions(
     ref: SymmetrySignature,
     cur: SymmetrySignature,
     max_exact_channels: int = 12,
+    min_improvement_ratio: float = 1.35,
+    min_abs_gain: float = 0.08,
 ) -> Dict[str, object]:
     """
     Solve exact per-channel sign vector s in {-1, +1}^C and time-direction t in {+1, -1}
-    such that X_cur(t) ≈ diag(s) * X_ref(t_dir * t).
+    such that centered X_cur(t) ≈ diag(s) * centered X_ref(t_dir * t).
 
-    Crucially checks BOTH +s and -s under BOTH t_dir=+1 and t_dir=-1, closing the
-    combined single-channel-flip + time-reversal ambiguity (S * X[-t]) and catching
-    single-channel flips even when global 4-pattern residuals favor 'repeat'.
+    Checks BOTH +s and -s under BOTH t_dir=+1 and t_dir=-1, closing the combined
+    single-channel-flip + time-reversal ambiguity (S * X[-t]) while requiring a
+    statistically meaningful residual reduction to prevent false lead-flip alerts
+    on naturally drifting streaming windows.
     """
     ref_a, cur_a = _align_signatures(ref, cur)
     C = ref_a.n_channels
@@ -345,16 +343,16 @@ def solve_channel_inversions(
         }
 
     def _eval_candidate(s: np.ndarray, t_dir: int) -> float:
-        S_mat = np.outer(s, s)  # s_i * s_j
+        S_mat = np.outer(s, s)
         parts = [
-            (s * ref_a.amp_skew - cur_a.amp_skew).ravel() * 0.5,
+            (s * ref_a.amp_skew - cur_a.amp_skew).ravel() * 0.65,
             (ref_a.cubic_cross * s[None, :] - cur_a.cubic_cross).ravel() * 0.5,
         ]
         if ref_a.even_corr.size > 0:
             parts.extend([
                 (ref_a.even_corr * S_mat[None, :, :] - cur_a.even_corr).ravel() * 1.0,
                 (t_dir * ref_a.odd_cross * S_mat[None, :, :] - cur_a.odd_cross).ravel() * 1.0,
-                (t_dir * ref_a.odd_skew * s[None, :] - cur_a.odd_skew).ravel() * 0.75,
+                (t_dir * ref_a.odd_skew * s[None, :] - cur_a.odd_skew).ravel() * 0.8,
                 (t_dir * ref_a.cubic_odd * s[None, None, :] - cur_a.cubic_odd).ravel() * 0.5,
             ])
         vec = np.concatenate(parts)
@@ -368,7 +366,6 @@ def solve_channel_inversions(
     best_t = 1
 
     if C <= max_exact_channels:
-        # Exact exhaustive search over all 2^C sign vectors x 2 time directions
         for mask in range(1 << C):
             s = np.array([-1.0 if (mask >> k) & 1 else 1.0 for k in range(C)], dtype=np.float64)
             for t_dir in (1, -1):
@@ -378,7 +375,6 @@ def solve_channel_inversions(
                     best_s = s.copy()
                     best_t = t_dir
     else:
-        # Coordinate descent from +1 and -1 seeds for high-channel EEG (e.g. 19-ch)
         for t_dir in (1, -1):
             for init_sign in (1.0, -1.0):
                 s = np.full(C, init_sign, dtype=np.float64)
@@ -401,12 +397,11 @@ def solve_channel_inversions(
 
     inverted = [int(i) for i in range(C) if best_s[i] < 0]
     improvement_ratio = float(identity_rms / max(best_rms, 1e-12))
+    abs_gain = float(identity_rms - best_rms)
 
-    # Flag lead inversion whenever at least one channel flipped AND it meaningfully
-    # reduces residual over identity (handles clean gap=0.0 AND noisy 10 dB flips)
     inversion_detected = bool(
         len(inverted) > 0
-        and (best_rms < 1e-6 or (improvement_ratio >= 1.25 and (identity_rms - best_rms) >= 0.05))
+        and (best_rms < 1e-6 or (improvement_ratio >= min_improvement_ratio and abs_gain >= min_abs_gain))
     )
 
     return {
@@ -422,14 +417,13 @@ def solve_channel_inversions(
 
 class SignalIntegrityMonitor:
     """
-    Strictly causal streaming Signal Integrity & Signed-Symmetry Monitor.
-    Calibrates on calm baseline windows using Leave-One-Out (LOO) statistics
-    and evaluates each incoming window for:
-      - RMS drift z-score (noise-resilient down to 0 dB)
-      - Z_2 x Z_2 symmetry classification
-      - Exact per-channel lead/sensor inversion (even under time reversal)
-      - Orthogonal even/odd parity shift
-      - Unified Guardian-Angel severity tiers (CALM / WATCH / ELEVATED / HIGH / LEAD_INVERSION_ALERT)
+    Strictly causal streaming Signal Integrity & Signed-Symmetry Monitor (v1.3.1).
+    Combines:
+      - DC-safe signed symmetry residual (rms_repeat)
+      - Bounded home-anchored mean/scale drift (level_drift)
+      - Orthogonal even/odd parity shift (parity_shift)
+      - Instant lead-off / flatline guardrail (LEAD_OFF_FLATLINE)
+      - Exact DC-safe lead-flip & S*X(-t) detector (LEAD_INVERSION_ALERT)
     """
 
     def __init__(
@@ -441,16 +435,34 @@ class SignalIntegrityMonitor:
         self.candidate_lags = tuple(candidate_lags)
         self.ref_mean: Optional[np.ndarray] = None
         self.ref_std: Optional[np.ndarray] = None
+        self.continuous_mask: Optional[np.ndarray] = None
         self.ref_sig: Optional[SymmetrySignature] = None
         self.base_rms_med: float = 0.0
-        self.base_rms_mad: float = 0.05
+        self.base_rms_mad: float = 0.12
+        self.base_level_med: float = 0.0
+        self.base_level_mad: float = 0.35
         self.base_parity_med: float = 0.0
-        self.base_parity_mad: float = 0.05
+        self.base_parity_mad: float = 0.06
         self._consec_elevated: int = 0
         self._consec_high: int = 0
+        self._consec_inv: int = 0
+
+    def _compute_level_drift(self, sig: SymmetrySignature) -> float:
+        """Bounded Huber-like home-anchored mean + log-std shift (immune to cubic blow-up)."""
+        assert self.ref_mean is not None and self.ref_std is not None
+        active = self.ref_std > 1e-9
+        if not np.any(active):
+            return 0.0
+        # Mean shift in baseline sigma units, softly compressed via log1p(|d|)
+        mean_z = np.abs(sig.win_mean[active] - self.ref_mean[active]) / self.ref_std[active]
+        mean_term = float(np.sqrt(np.mean(np.log1p(mean_z) ** 2)))
+        # Scale shift in log-ratio units
+        ratio = np.maximum(sig.win_std[active], 1e-9) / self.ref_std[active]
+        scale_term = float(np.sqrt(np.mean(np.log(np.clip(ratio, 0.1, 10.0)) ** 2)))
+        return float(math.sqrt(mean_term ** 2 + 0.5 * scale_term ** 2))
 
     def fit_baseline(self, baseline_windows: Sequence[np.ndarray]) -> Dict[str, float]:
-        """Calibrate reference signature and unbiased LOO baseline drift envelope."""
+        """Calibrate reference signature and unbiased LOO baseline drift envelopes."""
         if not baseline_windows:
             raise ValueError("baseline_windows must be non-empty")
         stacked = np.vstack([np.asarray(w, dtype=np.float64) for w in baseline_windows])
@@ -458,44 +470,48 @@ class SignalIntegrityMonitor:
             stacked = stacked[:, None]
         self.ref_mean = np.mean(stacked, axis=0)
         std = np.std(stacked, axis=0)
-        self.ref_std = np.where(std > EPS, std, 1.0)
+        # Keep true zero for genuinely constant channels; floor tiny quantization noise gracefully
+        self.ref_std = std.copy()
+        self.continuous_mask = np.array([len(np.unique(np.round(stacked[:, j], 6))) > 8 for j in range(stacked.shape[1])], dtype=bool)
         if self.channel_names is None:
             self.channel_names = [f"ch{i}" for i in range(stacked.shape[1])]
 
         sigs = [
-            extract_signature(w, candidate_lags=self.candidate_lags, ref_mean=self.ref_mean, ref_std=self.ref_std)
+            extract_signature(w, candidate_lags=self.candidate_lags, ref_std=self.ref_std, continuous_mask=self.continuous_mask)
             for w in baseline_windows
         ]
-        # Average signature across baseline windows for low-variance reference
         self.ref_sig = self._mean_signature(sigs)
 
-        # Unbiased LOO calibration
         if len(sigs) >= 2:
-            loo_rms = []
-            loo_par = []
+            loo_rms, loo_lvl, loo_par = [], [], []
             for i in range(len(sigs)):
                 others = [sigs[j] for j in range(len(sigs)) if j != i]
                 ref_i = self._mean_signature(others)
                 cmp_i = compare_symmetries(ref_i, sigs[i])
                 loo_rms.append(cmp_i["rms_scores"]["repeat"])
+                loo_lvl.append(self._compute_level_drift(sigs[i]))
                 loo_par.append(cmp_i["parity_shift"])
             self.base_rms_med = float(np.median(loo_rms))
-            self.base_rms_mad = float(max(0.04, 1.4826 * np.median(np.abs(np.asarray(loo_rms) - self.base_rms_med))))
+            self.base_rms_mad = float(max(0.10, 1.4826 * np.median(np.abs(np.asarray(loo_rms) - self.base_rms_med))))
+            self.base_level_med = float(np.median(loo_lvl))
+            self.base_level_mad = float(max(0.30, 1.4826 * np.median(np.abs(np.asarray(loo_lvl) - self.base_level_med))))
             self.base_parity_med = float(np.median(loo_par))
-            self.base_parity_mad = float(max(0.03, 1.4826 * np.median(np.abs(np.asarray(loo_par) - self.base_parity_med))))
+            self.base_parity_mad = float(max(0.05, 1.4826 * np.median(np.abs(np.asarray(loo_par) - self.base_parity_med))))
         else:
-            self.base_rms_med = 0.0
-            self.base_rms_mad = 0.08
-            self.base_parity_med = 0.0
-            self.base_parity_mad = 0.05
+            self.base_rms_med, self.base_rms_mad = 0.0, 0.12
+            self.base_level_med, self.base_level_mad = 0.0, 0.35
+            self.base_parity_med, self.base_parity_mad = 0.0, 0.06
 
         self._consec_elevated = 0
         self._consec_high = 0
+        self._consec_inv = 0
         return {
             "n_baseline_windows": len(sigs),
             "n_channels": int(self.ref_sig.n_channels),
             "base_rms_med": self.base_rms_med,
             "base_rms_mad": self.base_rms_mad,
+            "base_level_med": self.base_level_med,
+            "base_level_mad": self.base_level_mad,
             "base_even_fraction": self.ref_sig.even_fraction,
         }
 
@@ -504,13 +520,13 @@ class SignalIntegrityMonitor:
         common = sigs[0].active_lags
         for s in sigs[1:]:
             common = tuple(l for l in common if l in s.active_lags)
-        aligned = [_align_signatures(sigs[0], s)[1] for s in sigs]
-        # Re-align all to exact common lags
+
         def _cut(s: SymmetrySignature) -> SymmetrySignature:
             if not common:
                 C = s.n_channels
                 return SymmetrySignature(
                     n_rows=s.n_rows, n_channels=C, active_lags=(), coverage_ratio=0.0,
+                    win_mean=s.win_mean, win_std=s.win_std, flat_channels=(),
                     even_corr=np.zeros((0, C, C)), odd_cross=np.zeros((0, C, C)),
                     odd_skew=np.zeros((0, C)), amp_skew=s.amp_skew,
                     cubic_cross=s.cubic_cross, cubic_odd=np.zeros((0, C, C)),
@@ -520,13 +536,15 @@ class SignalIntegrityMonitor:
             return SymmetrySignature(
                 n_rows=s.n_rows, n_channels=s.n_channels, active_lags=common,
                 coverage_ratio=s.coverage_ratio,
+                win_mean=s.win_mean, win_std=s.win_std, flat_channels=(),
                 even_corr=s.even_corr[idx], odd_cross=s.odd_cross[idx],
                 odd_skew=s.odd_skew[idx], amp_skew=s.amp_skew,
                 cubic_cross=s.cubic_cross, cubic_odd=s.cubic_odd[idx],
                 even_energy=s.even_energy, odd_energy=s.odd_energy,
                 even_fraction=s.even_fraction,
             )
-        cut = [_cut(s) for s in aligned]
+
+        cut = [_cut(s) for s in sigs]
         even_corr = np.mean([s.even_corr for s in cut], axis=0)
         odd_cross = np.mean([s.odd_cross for s in cut], axis=0)
         odd_skew = np.mean([s.odd_skew for s in cut], axis=0)
@@ -541,6 +559,9 @@ class SignalIntegrityMonitor:
             n_channels=cut[0].n_channels,
             active_lags=common,
             coverage_ratio=float(np.mean([s.coverage_ratio for s in cut])),
+            win_mean=np.mean([s.win_mean for s in cut], axis=0),
+            win_std=np.mean([s.win_std for s in cut], axis=0),
+            flat_channels=(),
             even_corr=even_corr,
             odd_cross=odd_cross,
             odd_skew=odd_skew,
@@ -559,8 +580,8 @@ class SignalIntegrityMonitor:
         cur_sig = extract_signature(
             window,
             candidate_lags=self.candidate_lags,
-            ref_mean=self.ref_mean,
             ref_std=self.ref_std,
+            continuous_mask=self.continuous_mask,
         )
         cmp = compare_symmetries(self.ref_sig, cur_sig)
         inv = solve_channel_inversions(self.ref_sig, cur_sig) if check_inversions else {
@@ -574,9 +595,16 @@ class SignalIntegrityMonitor:
         }
 
         rms_repeat = float(cmp["rms_scores"]["repeat"])
+        level_drift = self._compute_level_drift(cur_sig)
+        parity_shift = float(cmp["parity_shift"])
+
         rms_z = max(0.0, (rms_repeat - self.base_rms_med) / self.base_rms_mad)
-        parity_z = max(0.0, (cmp["parity_shift"] - self.base_parity_med) / self.base_parity_mad)
-        unified_z = float(math.sqrt(rms_z ** 2 + (0.5 * parity_z) ** 2))
+        level_z = max(0.0, (level_drift - self.base_level_med) / self.base_level_mad)
+        parity_z = max(0.0, (parity_shift - self.base_parity_med) / self.base_parity_mad)
+
+        # Combined continuous score (shape symmetry + bounded home-anchored level + orthogonal parity)
+        combined_score = float(rms_repeat + 0.6 * level_drift + 0.35 * parity_shift)
+        unified_z = float(math.sqrt(rms_z ** 2 + (0.75 * level_z) ** 2 + (0.5 * parity_z) ** 2))
 
         if unified_z >= 2.20:
             self._consec_elevated += 1
@@ -587,7 +615,18 @@ class SignalIntegrityMonitor:
         else:
             self._consec_high = 0
 
-        if inv["inversion_detected"]:
+        flat_names = [
+            self.channel_names[i] if self.channel_names and i < len(self.channel_names) else f"ch{i}"
+            for i in cur_sig.flat_channels
+        ]
+        inv_names = [
+            self.channel_names[i] if self.channel_names and i < len(self.channel_names) else f"ch{i}"
+            for i in inv["inverted_channels"]
+        ]
+
+        if cur_sig.flat_channels:
+            tier = "LEAD_OFF_FLATLINE"
+        elif inv["inversion_detected"]:
             tier = "LEAD_INVERSION_ALERT"
         elif self._consec_high >= 2:
             tier = "HIGH"
@@ -598,16 +637,14 @@ class SignalIntegrityMonitor:
         else:
             tier = "CALM"
 
-        inv_names = [
-            self.channel_names[i] if self.channel_names and i < len(self.channel_names) else f"ch{i}"
-            for i in inv["inverted_channels"]
-        ]
-
         return {
             "tier": tier,
             "unified_z": unified_z,
+            "combined_score": combined_score,
             "rms_repeat": rms_repeat,
+            "level_drift": level_drift,
             "rms_z": rms_z,
+            "level_z": level_z,
             "parity_z": parity_z,
             "rms_best": cmp["rms_best"],
             "rms_margin": cmp["rms_margin"],
@@ -615,7 +652,9 @@ class SignalIntegrityMonitor:
             "coverage_ratio": cmp["coverage_ratio"],
             "n_rows": cur_sig.n_rows,
             "even_fraction": cmp["even_fraction_cur"],
-            "parity_shift": cmp["parity_shift"],
+            "parity_shift": parity_shift,
+            "flat_channels": list(cur_sig.flat_channels),
+            "flat_channel_names": flat_names,
             "inversion_detected": inv["inversion_detected"],
             "inverted_channels": inv["inverted_channels"],
             "inverted_channel_names": inv_names,
@@ -645,9 +684,7 @@ def _load_csv(path: str) -> Tuple[np.ndarray, List[str]]:
                     vals.append(float("nan"))
             rows.append(vals)
     arr = np.asarray(rows, dtype=np.float64)
-    # Keep columns that are >90% finite and non-constant (drop timestamps/labels)
-    keep = []
-    names = []
+    keep, names = [], []
     for j in range(arr.shape[1]):
         col = arr[:, j]
         col_name = header[j].strip() if j < len(header) else f"ch{j}"
@@ -672,15 +709,17 @@ def _write_html_report(out_path: str, source_label: str, cal: Dict[str, float], 
     rows_html = []
     for i, fr in enumerate(frames):
         inv_str = ", ".join(fr["inverted_channel_names"]) if fr["inverted_channel_names"] else "—"
+        flat_str = ", ".join(fr["flat_channel_names"]) if fr["flat_channel_names"] else "—"
         rows_html.append(
             f"<tr><td>{i}</td><td><strong>{html_lib.escape(str(fr['tier']))}</strong></td>"
             f"<td>{fr['unified_z']:.2f}</td><td>{fr['rms_repeat']:.4f}</td>"
-            f"<td>{html_lib.escape(str(fr['rms_best']))}</td><td>{fr['coverage_ratio']:.2f}</td>"
-            f"<td>{fr['even_fraction']:.3f}</td><td>{html_lib.escape(inv_str)}</td></tr>"
+            f"<td>{fr['level_drift']:.4f}</td><td>{html_lib.escape(str(fr['rms_best']))}</td>"
+            f"<td>{fr['even_fraction']:.3f}</td><td>{html_lib.escape(inv_str)}</td>"
+            f"<td>{html_lib.escape(flat_str)}</td></tr>"
         )
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Guardian-Angel v{VERSION} Signal Integrity Report</title>
-<style>body{{font-family:system-ui,sans-serif;max-width:1050px;margin:24px auto;padding:0 16px;color:#111}}
+<style>body{{font-family:system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#111}}
 table{{border-collapse:collapse;width:100%;font-size:13px}}th,td{{border:1px solid #ddd;padding:6px 8px;text-align:left}}
 th{{background:#f4f6f8}}.banner{{background:#fff8e6;border-left:4px solid #d97706;padding:10px 14px;margin:14px 0}}</style></head>
 <body><h1>Guardian-Angel v{VERSION} — Signal Integrity &amp; Signed-Symmetry Report</h1>
@@ -689,23 +728,22 @@ th{{background:#f4f6f8}}.banner{{background:#fff8e6;border-left:4px solid #d9770
 <strong>Channels:</strong> {cal['n_channels']} &nbsp;|&nbsp;
 <strong>Baseline Windows:</strong> {cal['n_baseline_windows']} &nbsp;|&nbsp;
 <strong>Tier Counts:</strong> {html_lib.escape(json.dumps(counts))}</p>
-<table><thead><tr><th>Frame</th><th>Tier</th><th>Unified Z</th><th>RMS Drift</th><th>Symmetry</th><th>Lag Cov</th><th>Even Frac</th><th>Inverted Channels</th></tr></thead>
+<table><thead><tr><th>Frame</th><th>Tier</th><th>Unified Z</th><th>Shape RMS</th><th>Level Drift</th><th>Symmetry</th><th>Even Frac</th><th>Inverted</th><th>Flatline</th></tr></thead>
 <tbody>{''.join(rows_html)}</tbody></table></body></html>"""
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(doc)
 
 
 def run_self_test() -> None:
-    """Comprehensive standalone self-test verifying all 4 v1.3.0 capabilities."""
+    """Comprehensive standalone self-test verifying all 5 v1.3.1 capabilities."""
     rng = np.random.default_rng(20261215)
     T = 256
     t = np.linspace(0.0, 4.0 * np.pi, T)
-    # Asymmetric, non-sinusoidal coupled 4-channel physiological-like waveform
-    # (sawtooth/QRS-like harmonics + causal phase coupling so P and T are both active)
-    c0 = np.sin(t) + 0.55 * np.sin(2.0 * t + 0.4) + 0.30 * np.cos(3.0 * t - 0.2) + 0.35 * (np.sin(t) ** 2)
-    c1 = 0.7 * np.roll(c0, 3) + 0.4 * np.cos(1.5 * t) + 0.25 * (np.cos(t) ** 2)
-    c2 = 0.5 * np.roll(c1, 4) - 0.3 * np.roll(c0, 2) + 0.35 * np.sin(2.5 * t + 0.8)
-    c3 = 0.6 * np.roll(c2, 2) + 0.4 * np.sin(0.8 * t) + 0.25 * (c0 * c1)
+    # Asymmetric, non-sinusoidal coupled 4-channel waveform WITH non-zero DC offsets (like real ECG/PPG!)
+    c0 = 5.0 + np.sin(t) + 0.55 * np.sin(2.0 * t + 0.4) + 0.30 * np.cos(3.0 * t - 0.2) + 0.35 * (np.sin(t) ** 2)
+    c1 = -2.5 + 0.7 * np.roll(c0 - 5.0, 3) + 0.4 * np.cos(1.5 * t) + 0.25 * (np.cos(t) ** 2)
+    c2 = 1.2 + 0.5 * np.roll(c1 + 2.5, 4) - 0.3 * np.roll(c0 - 5.0, 2) + 0.35 * np.sin(2.5 * t + 0.8)
+    c3 = 8.0 + 0.6 * np.roll(c2 - 1.2, 2) + 0.4 * np.sin(0.8 * t) + 0.25 * ((c0 - 5.0) * (c1 + 2.5))
     X_ref = np.column_stack([c0, c1, c2, c3])
 
     sig_ref = extract_signature(X_ref)
@@ -720,15 +758,14 @@ def run_self_test() -> None:
     for label, X_case in cases.items():
         cmp_clean = compare_symmetries(sig_ref, extract_signature(X_case))
         assert cmp_clean["rms_best"] == label, f"Clean Z2xZ2 failed on {label}: got {cmp_clean['rms_best']}"
-        # Add 3 dB noise
         sig_std = np.std(X_case, axis=0)
         noise = rng.normal(0.0, sig_std / (10.0 ** (3.0 / 20.0)), size=X_case.shape)
         cmp_noisy = compare_symmetries(sig_ref, extract_signature(X_case + noise))
         assert cmp_noisy["rms_best"] == label, f"3 dB Z2xZ2 failed on {label}: got {cmp_noisy['rms_best']}"
 
-    # 2. Exact 1-ch flip, 2-ch flip, and COMBINED 1-ch flip + time reversal (S * X[-t])
+    # 2. DC-safe 1-ch flip, 2-ch flip, and COMBINED 1-ch flip + time reversal (S * X[-t])
     X_1ch = X_ref.copy()
-    X_1ch[:, 0] *= -1.0
+    X_1ch[:, 0] *= -1.0  # Flips BOTH waveform AND +5.0 DC offset -> must NOT clip!
     inv_1ch = solve_channel_inversions(sig_ref, extract_signature(X_1ch))
     assert inv_1ch["signs"] == [-1, 1, 1, 1] and inv_1ch["time_direction"] == 1 and inv_1ch["inversion_detected"], inv_1ch
 
@@ -750,18 +787,25 @@ def run_self_test() -> None:
         prev_lags = len(s_w.active_lags)
         _ = compare_symmetries(sig_ref, s_w)
 
-    # 4. End-to-end streaming SignalIntegrityMonitor check
+    # 4. End-to-end streaming check: CALM, DC-safe LEAD_INVERSION_ALERT, and LEAD_OFF_FLATLINE
     mon = SignalIntegrityMonitor(channel_names=["ECG_II", "PPG", "RESP", "ABP"])
     base_wins = [X_ref + rng.normal(0.0, 0.05, size=X_ref.shape) for _ in range(5)]
     mon.fit_baseline(base_wins)
+
     calm_res = mon.step(X_ref + rng.normal(0.0, 0.05, size=X_ref.shape))
     assert calm_res["tier"] == "CALM", calm_res
+
     flip_res = mon.step(X_1ch + rng.normal(0.0, 0.05, size=X_ref.shape))
     assert flip_res["tier"] == "LEAD_INVERSION_ALERT" and flip_res["inverted_channel_names"] == ["ECG_II"], flip_res
 
+    X_flat = X_ref.copy()
+    X_flat[:, 2] = 1.2
+    flat_res = mon.step(X_flat)
+    assert flat_res["tier"] == "LEAD_OFF_FLATLINE" and flat_res["flat_channel_names"] == ["RESP"], flat_res
+
     print(
         f"GUARDIAN-ANGEL v{VERSION} SIGNAL INTEGRITY SELF-TEST PASSED! "
-        f"(Z2xZ2 4/4 @ 3dB + 1ch/2ch/Combo S*X[-t] Exact + Monotonic 16-128w + Streaming Alert)"
+        f"(Z2xZ2 4/4 @ 3dB + DC-Safe 1ch/2ch/Combo S*X[-t] + Flatline Guard + Monotonic 16-128w)"
     )
 
 
