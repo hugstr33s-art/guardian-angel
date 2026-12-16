@@ -1,4 +1,4 @@
-# Guardian-Angel v1.3.0 — Biomedical Research Suite
+# Guardian-Angel v1.3.2 — Biomedical Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
@@ -13,6 +13,14 @@ A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hep
   - **Crash-Free Short-Window Early Warning (`16–128+` samples):** Dynamically adapts active lags to buffer length with strictly monotonic lag coverage (`37.5% -> 100%`) and zero crashes down to 16 samples (`0.36 ms`).
   - **Orthogonal Even/Odd Parity Drift & Real SKAB Fault Detection:** Strictly causal, zero-training ROC-AUC across 4 real SKAB industrial fault files: `valve1/0.csv` (**0.7700**), `valve1/1.csv` (**0.6270**), `valve2/0.csv` (**0.7896**), `other/1.csv` (**1.0000**) — **0.7966 mean ROC-AUC** at **0.41 ms/window**.
 - **Updated Unified Suite & Self-Test Runner (`10/10` Core / `14/14` Full):** Added `--monitor integrity` to `guardian_angel_suite.py` and integrated `guardian_angel_signal_integrity.py --self-test` into `run_all_self_tests.py`.
+
+### Verified 60-Recording Multi-Cohort Hardening (v1.3.1 → v1.3.2, Strictly Causal, Zero Training)
+- **Full 35-File SKAB Industrial Benchmark (`1.32 s` total on laptop CPU):**
+  - Fixed baseline (`--ema-alpha 0.0`): **0.8111 mean / 0.8337 median ROC-AUC** across all **34 real fault files** (`valve1`: `0.7840 / 0.8320`, `valve2`: `0.7578 / 0.7510`, `other`: `0.8574 / 0.8737`).
+  - Alarm-gated slow EMA (`--ema-alpha 0.03`): slashes 2.6-hour `anomaly-free.csv` slow-warm-up false `HIGH` windows from **80.1% (`363/453`) → 0.2% (`1/453`)** (and **0.0%** at `0.06`) while preserving **0.7634 mean / 0.7994 median ROC-AUC** across all 34 fault files.
+- **25-Patient Real PhysioNet BIDMC ICU Cohort (`bidmc_01`–`bidmc_25` Numerics, 8 acute-event vs. 17 stable):**
+  - **Sepsis-Watch v0.1 (`84-Clock AstrariumV2`):** **0.7279 cohort ROC-AUC** with **0 false `HIGH` alerts across all 16 normoxic (`SpO2 >= 94%`) stable ICU patients** (the lone stable `HIGH` occurred on `bidmc_09`, which had persistent `SpO2 = 93%`).
+  - **Bedside `bidmc_02` Fault-Injection Gauntlet (`II, PLETH, RESP, V`):** DC-safe per-window centering lifted streaming single-lead ECG flip detection from `0/10` → **8/10** while dropping clean false `LEAD_INVERSION_ALERT`s from `4/65` → **0/65**, and continuous-channel `LEAD_OFF_FLATLINE` caught **10/10** ECG flatlines with zero false triggers on quantized integer `SpO2`.
 
 ## What's New in Guardian-Angel v1.2.0 (Pieces & Groupings Upgrade)
 - **Zero-Friction Engine Auto-Discovery (`guardian_angel_paths.py`):** Automatically locates sealed `AstrariumV2` v2.3.0 / `Watchmaker v9.2` binaries and `Chronostic Astrarium v4` (`helic-field-2`) from `ASTRARIUM_V2_DIR`, `ASTRARIUM_V4_DIR`, local `binaries/`, or sibling repo checkouts — zero manual `PYTHONPATH` required.

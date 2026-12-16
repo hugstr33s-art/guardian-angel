@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v1.3.1 — Standalone Signal Integrity & Signed-Symmetry Monitor
+Guardian-Angel v1.3.2 — Standalone Signal Integrity & Signed-Symmetry Monitor
 =============================================================================
 Pure-NumPy, strictly causal, zero-training monitor built for real-world noisy
 physiological (ECG, PPG, EEG, Resp, ICU vitals) and industrial sensor streams.
@@ -42,7 +42,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 DEFAULT_LAGS = (1, 2, 4, 8, 12, 16, 24, 32)
 EPS = 1e-12
 
@@ -430,9 +430,11 @@ class SignalIntegrityMonitor:
         self,
         channel_names: Optional[Sequence[str]] = None,
         candidate_lags: Sequence[int] = DEFAULT_LAGS,
+        ema_alpha: float = 0.0,
     ):
         self.channel_names = list(channel_names) if channel_names else None
         self.candidate_lags = tuple(candidate_lags)
+        self.ema_alpha = float(max(0.0, min(0.25, ema_alpha)))
         self.ref_mean: Optional[np.ndarray] = None
         self.ref_std: Optional[np.ndarray] = None
         self.continuous_mask: Optional[np.ndarray] = None
@@ -637,6 +639,39 @@ class SignalIntegrityMonitor:
         else:
             tier = "CALM"
 
+        # Alarm-gated slow EMA baseline tracking for multi-hour non-stationary streams:
+        # Gently tracks harmless thermal/baseline wander ONLY during CALM/WATCH frames
+        # and freezes completely during ELEVATED, HIGH, LEAD_INVERSION_ALERT, or LEAD_OFF_FLATLINE.
+        if (
+            self.ema_alpha > 0.0
+            and tier in ("CALM", "WATCH")
+            and not cur_sig.flat_channels
+            and not inv["inversion_detected"]
+            and cur_sig.active_lags == self.ref_sig.active_lags
+        ):
+            a = self.ema_alpha
+            b = 1.0 - a
+            self.ref_mean = b * self.ref_mean + a * cur_sig.win_mean
+            self.ref_std = b * self.ref_std + a * np.maximum(cur_sig.win_std, self.ref_std * 0.5)
+            self.ref_sig = SymmetrySignature(
+                n_rows=self.ref_sig.n_rows,
+                n_channels=self.ref_sig.n_channels,
+                active_lags=self.ref_sig.active_lags,
+                coverage_ratio=self.ref_sig.coverage_ratio,
+                win_mean=self.ref_mean.copy(),
+                win_std=self.ref_std.copy(),
+                flat_channels=(),
+                even_corr=b * self.ref_sig.even_corr + a * cur_sig.even_corr,
+                odd_cross=b * self.ref_sig.odd_cross + a * cur_sig.odd_cross,
+                odd_skew=b * self.ref_sig.odd_skew + a * cur_sig.odd_skew,
+                amp_skew=b * self.ref_sig.amp_skew + a * cur_sig.amp_skew,
+                cubic_cross=b * self.ref_sig.cubic_cross + a * cur_sig.cubic_cross,
+                cubic_odd=b * self.ref_sig.cubic_odd + a * cur_sig.cubic_odd,
+                even_energy=b * self.ref_sig.even_energy + a * cur_sig.even_energy,
+                odd_energy=b * self.ref_sig.odd_energy + a * cur_sig.odd_energy,
+                even_fraction=b * self.ref_sig.even_fraction + a * cur_sig.even_fraction,
+            )
+
         return {
             "tier": tier,
             "unified_z": unified_z,
@@ -817,6 +852,7 @@ def main() -> None:
     ap.add_argument("--window", type=int, default=128, help="Window size in samples (default: 128)")
     ap.add_argument("--step", type=int, default=64, help="Step size in samples (default: 64)")
     ap.add_argument("--baseline-windows", type=int, default=5, help="Initial calm baseline windows (default: 5)")
+    ap.add_argument("--ema-alpha", type=float, default=0.0, help="Alarm-gated slow EMA baseline rate for multi-hour streams (default: 0.0, e.g. 0.03)")
     ap.add_argument("--html-report", type=str, help="Optional output HTML report path")
     args = ap.parse_args()
 
@@ -838,7 +874,7 @@ def main() -> None:
     if len(wins) <= args.baseline_windows:
         raise ValueError(f"Not enough windows ({len(wins)}) for baseline_windows={args.baseline_windows}")
 
-    mon = SignalIntegrityMonitor(channel_names=names)
+    mon = SignalIntegrityMonitor(channel_names=names, ema_alpha=args.ema_alpha)
     cal = mon.fit_baseline(wins[: args.baseline_windows])
     frames = [mon.step(w) for w in wins]
     tier_counts: Dict[str, int] = {}
