@@ -29,7 +29,21 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.3.0"
+VERSION = "2.6.0"
+
+
+def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
+    """Save a healthy-fleet reference envelope to JSON for 100% in-fault startup detection."""
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
+    return out
+
+
+def load_healthy_envelope(path: Path) -> Dict[str, object]:
+    """Load a previously saved healthy-fleet reference envelope JSON."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
 
 
 @dataclass(frozen=True)
@@ -68,7 +82,23 @@ class UniversalDomainMonitor:
         self._calibrated = False
         self._step_count = 0
 
-    def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> Dict[str, object]:
+    def export_healthy_envelope(self) -> Dict[str, object]:
+        """Export this calibrated healthy monitor's reference envelope for fleet-prior startup audits."""
+        if not self._calibrated or self.monitor.ref_mean is None or self.monitor.ref_std is None:
+            raise RuntimeError(f"{self.spec.key}: calibrate on healthy data before exporting envelope.")
+        return {
+            "version": VERSION,
+            "domain": self.spec.key,
+            "channels": list(self.channel_names),
+            "ref_mean": [float(v) for v in self.monitor.ref_mean],
+            "ref_std": [float(v) for v in self.monitor.ref_std],
+        }
+
+    def fit_baseline(
+        self,
+        calm_windows: Sequence[np.ndarray],
+        fleet_prior: Optional[Dict[str, object]] = None,
+    ) -> Dict[str, object]:
         """
         Strictly causal home-baseline lock with built-in Baseline Contamination Audit.
         Checks first-half vs. second-half mean/std stability and flat channels inside the
@@ -98,12 +128,33 @@ class UniversalDomainMonitor:
         max_shift_sigma = float(np.max(shifts)) if shifts.size else 0.0
         worst_idx = int(np.argmax(shifts)) if shifts.size else 0
         worst_ch = self.channel_names[worst_idx] if worst_idx < len(self.channel_names) else f"ch{worst_idx}"
-        contaminated = bool(max_shift_sigma >= 3.0 or len(flat_chs) > 0)
+        fleet_shift_sigma = 0.0
+        fleet_mismatch = False
+        if fleet_prior is not None:
+            prior = load_healthy_envelope(fleet_prior) if isinstance(fleet_prior, (str, Path)) else fleet_prior
+            p_mean = np.asarray(prior["ref_mean"], dtype=np.float64)
+            p_std = np.asarray(prior["ref_std"], dtype=np.float64)
+            if p_mean.shape == self.monitor.ref_mean.shape:
+                f_shifts = np.abs(self.monitor.ref_mean - p_mean) / np.maximum(p_std, 1e-9)
+                fleet_shift_sigma = float(np.max(f_shifts)) if f_shifts.size else 0.0
+                fleet_mismatch = bool(fleet_shift_sigma >= 3.0)
+
+        reasons: List[str] = []
+        if max_shift_sigma >= 3.0:
+            reasons.append("SPLIT_SHIFT")
+        if flat_chs:
+            reasons.append("FLATLINE_IN_BASELINE")
+        if fleet_mismatch:
+            reasons.append("FLEET_PRIOR_MISMATCH")
+
+        contaminated = bool(reasons)
         self.baseline_audit = {
             "domain": self.spec.key,
             "clean": not contaminated,
             "contaminated": contaminated,
+            "contamination_reasons": reasons,
             "max_split_shift_sigma": round(max_shift_sigma, 3),
+            "fleet_prior_shift_sigma": round(fleet_shift_sigma, 3),
             "worst_channel": worst_ch,
             "flat_channels": flat_chs,
             "n_windows": len(wins),
@@ -131,6 +182,8 @@ class UniversalDomainMonitor:
             "top_channel": str(res["top_channel_name"]),
             "inverted_channels": list(res["inverted_channel_names"]),
             "flat_channels": list(res["flat_channel_names"]),
+            "dropout_fraction": float(res.get("dropout_fraction", 0.0)),
+            "dropout_channels": list(res.get("dropout_channel_names", [])),
             "inferred_time_direction": str(res["inferred_time_direction"]),
             "channel_departure": (
                 {str(k): round(float(v), 4) for k, v in res["channel_departure"].items()}
@@ -161,14 +214,19 @@ class NDomainMetaBus:
         }
         self.history: List[Dict[str, object]] = []
 
-    def fit_baselines(self, calm_by_domain: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
+    def fit_baselines(
+        self,
+        calm_by_domain: Dict[str, Sequence[np.ndarray]],
+        fleet_priors: Optional[Dict[str, Dict[str, object]]] = None,
+    ) -> Dict[str, object]:
         """Lock strictly causal home baselines for every plugged-in domain and return contamination audit."""
         audits: Dict[str, Dict[str, object]] = {}
         flagged: List[str] = []
         for key, mon in self.monitors.items():
             if key not in calm_by_domain:
                 raise KeyError(f"Missing calm baseline windows for domain '{key}'.")
-            a = mon.fit_baseline(calm_by_domain[key])
+            prior = fleet_priors.get(key) if fleet_priors else None
+            a = mon.fit_baseline(calm_by_domain[key], fleet_prior=prior)
             audits[key] = a
             if a["contaminated"]:
                 flagged.append(key)
@@ -201,6 +259,7 @@ class NDomainMetaBus:
         pure_flip_domains = [k for k, n in natures.items() if n == "PURE_POLARITY_FLIP"]
         mixed_flip_domains = [k for k, n in natures.items() if n == "MIXED_FLIP_AND_REGIME"]
         flat_domains = [k for k, n in natures.items() if n == "FLATLINE_LEAD_OFF"]
+        dropout_domains = [k for k, n in natures.items() if n == "SIGNAL_DROPOUT_NAN"]
         regime_domains = [k for k, n in natures.items() if n == "PHYSICAL_REGIME_SHIFT"]
 
         # Real physiological shift domains (excluding pure wire flips & lead-offs):
@@ -208,7 +267,7 @@ class NDomainMetaBus:
         # BOTH primary unified_z >= 3.0 AND polarity-even watcher_even_z >= 2.0 confirm a real shift.
         dual_confirmed = [
             k for k, r in per_domain.items()
-            if k not in pure_flip_domains and k not in flat_domains
+            if k not in pure_flip_domains and k not in flat_domains and k not in dropout_domains
             and float(r["unified_z"]) >= 3.0 and float(r["watcher_even_z"]) >= 2.0
         ]
         real_shift_domains = sorted(set(regime_domains) | set(mixed_flip_domains) | set(dual_confirmed))
@@ -228,6 +287,10 @@ class NDomainMetaBus:
             top_z = float(per_domain[real_shift_domains[0]]["unified_z"])
             bus_tier = "HIGH" if top_z >= 4.0 else "ELEVATED"
             verdict = f"FOCAL_DOMAIN_SHIFT ({real_shift_domains[0]}:{per_domain[real_shift_domains[0]]['top_channel']} uz={top_z:.2f})"
+            adapt_allowed = False
+        elif len(dropout_domains) >= 1:
+            bus_tier = "SENSOR_ALERT"
+            verdict = f"SIGNAL_DROPOUT_NAN ({', '.join(dropout_domains)} — missing/corrupted sensor packets)"
             adapt_allowed = False
         elif len(flat_domains) >= 1:
             bus_tier = "SENSOR_ALERT"

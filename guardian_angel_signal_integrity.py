@@ -42,7 +42,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "2.0.0"
+from guardian_angel_io import sanitize_window_nans
+
+VERSION = "2.6.0"
 DEFAULT_LAGS = (1, 2, 4, 8, 12, 16, 24, 32)
 EPS = 1e-12
 
@@ -470,6 +472,7 @@ class SignalIntegrityMonitor:
         self.base_even_med: float = 0.0
         self.base_even_mad: float = 0.08
         self._prev_even_vec: Optional[np.ndarray] = None
+        self._prev_win_mean: Optional[np.ndarray] = None
         self._consec_elevated: int = 0
         self._consec_high: int = 0
         self._consec_inv: int = 0
@@ -492,7 +495,8 @@ class SignalIntegrityMonitor:
         """Calibrate reference signature and unbiased LOO baseline drift envelopes."""
         if not baseline_windows:
             raise ValueError("baseline_windows must be non-empty")
-        stacked = np.vstack([np.asarray(w, dtype=np.float64) for w in baseline_windows])
+        clean_wins = [sanitize_window_nans(np.asarray(w, dtype=np.float64))[0] for w in baseline_windows]
+        stacked = np.vstack(clean_wins)
         if stacked.ndim == 1:
             stacked = stacked[:, None]
         self.ref_mean = np.mean(stacked, axis=0)
@@ -505,7 +509,7 @@ class SignalIntegrityMonitor:
 
         sigs = [
             extract_signature(w, candidate_lags=self.candidate_lags, ref_std=self.ref_std, continuous_mask=self.continuous_mask)
-            for w in baseline_windows
+            for w in clean_wins
         ]
         self.ref_sig = self._mean_signature(sigs)
 
@@ -534,6 +538,7 @@ class SignalIntegrityMonitor:
             self.base_even_med, self.base_even_mad = 0.0, 0.08
 
         self._prev_even_vec = None
+        self._prev_win_mean = self.ref_mean.copy()
         self._consec_elevated = 0
         self._consec_high = 0
         self._consec_inv = 0
@@ -609,8 +614,9 @@ class SignalIntegrityMonitor:
         """Score a single incoming window strictly causally against the calibrated baseline."""
         if self.ref_sig is None:
             raise RuntimeError("Call fit_baseline() before step().")
+        clean_win, dropout_frac, dropout_chs = sanitize_window_nans(window)
         cur_sig = extract_signature(
-            window,
+            clean_win,
             candidate_lags=self.candidate_lags,
             ref_std=self.ref_std,
             continuous_mask=self.continuous_mask,
@@ -634,6 +640,31 @@ class SignalIntegrityMonitor:
         level_z = max(0.0, (level_drift - self.base_level_med) / self.base_level_mad)
         parity_z = max(0.0, (parity_shift - self.base_parity_med) / self.base_parity_mad)
 
+        # Layer-2 Secondary Polarity-Even Rolling Watcher (strictly invariant to pure x -> -x flips)
+        even_repeat_rms = float(cmp["even_repeat_rms"])
+        watcher_even_z = max(0.0, (even_repeat_rms - self.base_even_med) / self.base_even_mad)
+
+        # Step-to-step DC velocity distinguishes smooth monotonic warmup from sudden jumps
+        active_std = self.ref_std > 1e-9
+        if self._prev_win_mean is not None and np.any(active_std):
+            step_dc_jump = float(np.sqrt(np.mean(
+                ((cur_sig.win_mean[active_std] - self._prev_win_mean[active_std]) / self.ref_std[active_std]) ** 2
+            )))
+        else:
+            step_dc_jump = 0.0
+        self._prev_win_mean = cur_sig.win_mean.copy()
+
+        # In multi-hour EMA mode, detect harmless slow-crawl DC warmup (intact waveform + tiny step velocity)
+        _smooth_dc_warmup = (
+            self.ema_alpha > 0.0
+            and watcher_even_z < 1.0
+            and rms_z < 1.5
+            and step_dc_jump < 0.45
+            and not dropout_chs
+            and not cur_sig.flat_channels
+            and not inv["inversion_detected"]
+        )
+
         # Combined continuous score (shape symmetry + bounded home-anchored level + orthogonal parity)
         combined_score = float(rms_repeat + 0.6 * level_drift + 0.35 * parity_shift)
         unified_z = float(math.sqrt(rms_z ** 2 + (0.75 * level_z) ** 2 + (0.5 * parity_z) ** 2))
@@ -655,8 +686,14 @@ class SignalIntegrityMonitor:
             self.channel_names[i] if self.channel_names and i < len(self.channel_names) else f"ch{i}"
             for i in inv["inverted_channels"]
         ]
+        dropout_names = [
+            self.channel_names[i] if self.channel_names and i < len(self.channel_names) else f"ch{i}"
+            for i in dropout_chs
+        ]
 
-        if cur_sig.flat_channels:
+        if dropout_chs:
+            tier = "SIGNAL_DROPOUT_NAN"
+        elif cur_sig.flat_channels:
             tier = "LEAD_OFF_FLATLINE"
         elif inv["inversion_detected"]:
             tier = "LEAD_INVERSION_ALERT"
@@ -669,25 +706,21 @@ class SignalIntegrityMonitor:
         else:
             tier = "CALM"
 
-        # Layer-2 Secondary Polarity-Even Rolling Watcher (strictly invariant to pure x -> -x flips)
-        even_repeat_rms = float(cmp["even_repeat_rms"])
-        watcher_even_z = max(0.0, (even_repeat_rms - self.base_even_med) / self.base_even_mad)
-
         # Alarm- and Watcher-gated slow EMA baseline tracking for multi-hour non-stationary streams:
-        # Gently tracks harmless thermal/baseline wander during CALM/WATCH frames, or at half-rate
-        # when the polarity-even watcher confirms zero waveform/coupling change (pure DC warmup).
-        # Freezes completely during real waveform shifts, lead inversions, or flatlines.
-        _pure_dc_warmup = (watcher_even_z < 1.0 and rms_z < 1.5)
+        # Tracks harmless smooth thermal/DC warmup cleanly when waveform coupling is intact;
+        # freezes completely during real waveform shifts, step jumps, dropouts, lead inversions, or flatlines.
         if (
             self.ema_alpha > 0.0
-            and (tier in ("CALM", "WATCH") or _pure_dc_warmup)
+            and (tier in ("CALM", "WATCH") or _smooth_dc_warmup)
+            and not dropout_chs
             and not cur_sig.flat_channels
             and not inv["inversion_detected"]
             and cur_sig.active_lags == self.ref_sig.active_lags
         ):
-            a = self.ema_alpha if tier in ("CALM", "WATCH") else (0.5 * self.ema_alpha)
+            a = self.ema_alpha
+            a_mean = min(0.25, 1.5 * self.ema_alpha) if _smooth_dc_warmup else self.ema_alpha
             b = 1.0 - a
-            self.ref_mean = b * self.ref_mean + a * cur_sig.win_mean
+            self.ref_mean = (1.0 - a_mean) * self.ref_mean + a_mean * cur_sig.win_mean
             self.ref_std = b * self.ref_std + a * np.maximum(cur_sig.win_std, self.ref_std * 0.5)
             self.ref_sig = SymmetrySignature(
                 n_rows=self.ref_sig.n_rows,
@@ -741,7 +774,9 @@ class SignalIntegrityMonitor:
             watcher_projected_drift = 0.0
         self._prev_even_vec = cur_even_vec.copy()
 
-        if cur_sig.flat_channels:
+        if dropout_chs:
+            event_nature = "SIGNAL_DROPOUT_NAN"
+        elif cur_sig.flat_channels:
             event_nature = "FLATLINE_LEAD_OFF"
         elif inv["inversion_detected"]:
             if watcher_even_z < 2.2 or inv["residual_rms"] <= max(self.base_rms_med + 2.5 * self.base_rms_mad, 0.25 * rms_repeat):
@@ -779,6 +814,10 @@ class SignalIntegrityMonitor:
             "channel_departure": ch_dep,
             "flat_channels": list(cur_sig.flat_channels),
             "flat_channel_names": flat_names,
+            "dropout_fraction": round(float(dropout_frac), 4),
+            "dropout_channels": list(dropout_chs),
+            "dropout_channel_names": dropout_names,
+            "step_dc_jump": round(float(step_dc_jump), 4),
             "inversion_detected": inv["inversion_detected"],
             "inverted_channels": inv["inverted_channels"],
             "inverted_channel_names": inv_names,

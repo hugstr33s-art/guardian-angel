@@ -32,7 +32,7 @@ from guardian_angel_horolog_bridge import locate_public_horolog_cli
 from guardian_angel_medical_specialties import MEDICAL_SPECIALTIES, _gen_synthetic_window
 from guardian_angel_sensor_domains import SENSOR_DIVISIONS
 
-VERSION = "2.4.0"
+VERSION = "2.6.0"
 
 CORE_MEDICAL_7: Dict[str, DomainSpec] = {
     "nicu":   DomainSpec("nicu",   "NICU Neonatal EEG",   "Neonatology",   ("Fp1", "Fp2", "C3", "C4", "O1", "O2"), 128.0),
@@ -271,7 +271,7 @@ def run_self_test(show_general: bool = True) -> None:
     army = GuardianAngelArmy()
     specs = army.specs
     total_ch = sum(len(s.channels) for s in specs)
-    assert len(specs) == 25
+    assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 31
 
     aud = army.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(6)] for s in specs})
     assert aud["all_clean"]
@@ -307,7 +307,7 @@ def run_self_test(show_general: bool = True) -> None:
     gen_str = str(cli) if cli else "standalone mode OK (optional: https://github.com/hugstr33s-art/horolog-312)"
     print(
         f"GUARDIAN-ANGEL ARMY v{VERSION} (4-TIER: ANGELS -> SERGEANTS -> 24 COLONELS -> 1 HOROLOG GENERAL) PASSED! "
-        f"(25 Divisions | {total_ch} Ch | {s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Cols | {step_ms:.1f} ms/step | "
+        f"(31 Divisions | {total_ch} Ch | {s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Cols | {step_ms:.1f} ms/step | "
         f"General 25-trace pack={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
     )
 
@@ -364,7 +364,7 @@ def run_single_core_ceiling_benchmark(sizes: Sequence[int] = (100, 250, 500, 100
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=f"Guardian-Angel Army v{VERSION} (4-Tier Command Chain) + 1 Horolog General")
-    ap.add_argument("--list", action="store_true", help="List all 25 Army divisions (17 Medical + 8 Physical Sensor)")
+    ap.add_argument("--list", action="store_true", help="List all 31 Army divisions (17 Medical + 14 Life-Safety Physical Sensor)")
     ap.add_argument("--self-test", action="store_true", help="Run full 4-Tier Army + Horolog General self-test")
     ap.add_argument("--general", action="store_true", help="Enable optional public Horolog-312 General handoff check")
     ap.add_argument("--ceiling-test", action="store_true", help="Run single-core ceiling benchmark up to 1,000 units (5,360 ch)")
@@ -376,7 +376,7 @@ def main() -> None:
     if args.ceiling_test:
         run_single_core_ceiling_benchmark()
         return
-    print(f"Guardian-Angel Army v{VERSION} — 25 Divisions (17 Medical + 8 Physical Sensor) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
+    print(f"Guardian-Angel Army v{VERSION} — 31 Divisions (17 Medical + 14 Life-Safety Physical Sensor) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
     for i, (k, s) in enumerate(ARMY_25_DIVISIONS.items(), 1):
         print(f"  [{i:2d}] {k:<18s} | {s.field_name:<35s} | ch={len(s.channels)} | {s.title}")
 

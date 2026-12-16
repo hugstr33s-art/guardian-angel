@@ -1,6 +1,6 @@
-# Guardian-Angel v2.5.1
+# Guardian-Angel v2.6.0
 
-**A free, open-source, zero-training physiological waveform monitor and bedside artifact filter — written in pure Python + NumPy.**
+**A free, open-source, zero-training monitor and artifact filter for medical waveforms and every physical sensor that protects lives — written in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -36,13 +36,17 @@ Verify everything works on your machine in a few seconds:
 python guardian_angel_suite.py --self-test-all
 ```
 
-### Step 3: Test It on Your Own CSV File
+### Step 3: Test It on Your Own File (CSV, TSV, NPY, EDF, or PhysioNet WFDB)
 
 Export any multi-channel recording as a standard **CSV file** where **each row is a time step** and **each column is a sensor channel** (e.g., `ECG, PPG, Resp, SpO2` or `HR, ABP, EtCO2`). Then run one command:
 
 ```bash
-# Not sure which template to pick? Drop in ANY multi-channel CSV:
+# Not sure which template to pick? Drop in ANY CSV, TSV, NPY, EDF, or PhysioNet .hea file:
 python guardian_angel_suite.py --monitor any-sensor --csv your_file.csv --html-report report.html
+
+# Catch 100% in-fault startups by saving a healthy baseline envelope and comparing new runs against it:
+python guardian_angel_suite.py --monitor any-sensor --csv healthy.csv --save-prior healthy_prior.json
+python guardian_angel_suite.py --monitor any-sensor --csv incoming.csv --prior-envelope healthy_prior.json
 
 # Or pick a medical specialty template directly:
 python guardian_angel_suite.py --monitor sepsis     --csv icu_vitals.csv     --html-report sepsis.html
@@ -68,6 +72,7 @@ Every monitor reports both a **severity tier** and an **artifact/event classific
 | **`HIGH`** | High-confidence sustained departure (`unified_z >= 3.00` for 2+ windows). |
 | **`PURE_POLARITY_FLIP`** | Lead/sensor polarity was inverted ($x \to -x$) with no underlying physical regime break (sensor/wiring issue). |
 | **`FLATLINE_LEAD_OFF`** | Sensor disconnected or stuck flat (hardware/lead-off issue). |
+| **`SIGNAL_DROPOUT_NAN`** | `>= 25%` missing/corrupted packets (`NaN`/`Inf`) in a channel (never crashes or emits `NaN` scores). |
 | **`PHYSICAL_REGIME_SHIFT`** | Genuine physical/physiological change in signal dynamics. |
 | **`MIXED_FLIP_AND_REGIME`** | Both a lead inversion *and* a real physical regime shift occurred together. |
 
@@ -99,12 +104,12 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 | | `gait-watch` | Parkinson's Freezing-of-Gait & Rehab (IMU + sEMG) |
 | | `metabolic-watch` | Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA) |
 
-### Universal Physical Sensors & Fleet Scale Modes
+### 14 Public & Life-Safety Physical Sensor Divisions (31 Total Divisions)
 
-- **Zero-Config Any CSV:** `--monitor any-sensor --csv your_data.csv`
-- **8 Physical Sensor Divisions:** `industrial-watch` (pumps/turbines/SKAB), `grid-watch` (power grids), `battery-watch` (EV/thermal runaway), `aero-watch` (drones/aerospace/marine), `structural-watch` (bridges/dams/turbines), `seismic-watch` (geophysics/hydrology), `robotics-watch` (actuators/encoders), `datacenter-watch` (server thermal/PDU).
-- **Signal Integrity Only:** `--monitor integrity` (standalone pure-NumPy dual-layer artifact & drift detector).
-- **Multi-Stream Fleet & Command Modes:** `--monitor army` (all 25 divisions / 134 channels), `--monitor vector-fleet` (batch-vectorized high-density engine), `--monitor domain-bus`, `--monitor meta`, `--monitor council`.
+- **Zero-Config Any File (CSV / TSV / NPY / EDF / PhysioNet WFDB16):** `--monitor any-sensor --csv your_file.csv`
+- **Public & Life-Safety Infrastructure:** `water-watch` (drinking water/pipelines/chemical safety), `wildfire-watch` (wildfire ignition/air quality/hazmat gas), `rail-watch` (hotbox bearings/axles/transit), `hydro-watch` (flash floods/levees/landslides), `coldchain-watch` (vaccines/blood banks/food safety), `plant-watch` (boilers/pressure vessels/thermal plants).
+- **Core Physical & Industrial Divisions:** `industrial-watch` (pumps/turbines/SKAB), `grid-watch` (power grids), `battery-watch` (EV/thermal runaway), `aero-watch` (drones/aerospace/marine), `structural-watch` (bridges/dams/turbines), `seismic-watch` (geophysics/crustal), `robotics-watch` (actuators/encoders), `datacenter-watch` (server thermal/PDU).
+- **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor army` (all 31 divisions / 170 channels), `--monitor vector-fleet` (batch-vectorized high-density engine), `--monitor domain-bus`, `--monitor io-loader`.
 - **Optional Horolog Bridge:** `--monitor horolog` (100% optional; Guardian-Angel never requires downloading Horolog).
 
 ---
@@ -128,7 +133,7 @@ Run `python benchmark_v25_ironclad.py` (results saved in `benchmark_v25_ironclad
 - **Noise Immunity (Real Data):** Median ROC-AUC stays steady from Clean (**0.8888**) through +20 dB (**0.8832**), +10 dB (**0.8897**), +3 dB (**0.9065**), and **0 dB SNR (0.9068)**.
 - **Adversarial & Artifact Tests:** **100% (34/34)** flatline detection, **100% (34/34)** stealth mixed-attack detection, **85.3% (29/34)** clean pure-flip rejection.
 - **Contaminated Startup Regimes:** When a recording starts **100% already inside a fault** (0% calm baseline), a self-anchored monitor alone catches `5/33` (`15.2%`), while adding a **healthy-fleet reference envelope** raises catch to **33/33 (100%)**.
-- **Known Honest Limit (`anomaly-free.csv` monotonic thermal warmup):** Over a 9,400-second continuous monotonic warmup with no fault, static baseline (`ema=0.0`) flags `95.42%` HIGH; Watcher-Gated EMA (`ema=0.08`) lowers this to `26.41%`—still an active tuning area for slow monotonic drift.
+- **Slow Monotonic Warmup Trade-Off (`anomaly-free.csv`, 9,400s smooth thermal ramp with no fault):** Static baseline (`ema=0.0`, best for acute/short runs) flags `79.93%` HIGH; v2.6.0 Velocity-Gated EMA cuts false `HIGH` to **`11.27%` at `ema=0.03`** (7× reduction, `0.7148` mean / `0.7331` median single-monitor SKAB AUC) and **`0.00%` (0/284) at `ema=0.08`** (ultra-quiet long-haul mode, `0.6247` mean AUC).
 
 ### 3. Measured CPU Speed (Strictly Separate from Accuracy)
 Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
@@ -145,9 +150,10 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | `guardian_angel_signal_integrity.py` | Core pure-NumPy dual-layer signal-integrity & artifact engine (v2.2). |
 | `guardian_angel_domain_bus.py` | Universal pluggable N-domain bus + causal baseline contamination guard + HTML reports. |
 | `guardian_angel_medical_specialties.py` | 10 expanded medical specialty definitions (bringing total to 17). |
-| `guardian_angel_sensor_domains.py` | 8 physical sensor divisions + zero-config `any-sensor` CSV loader. |
+| `guardian_angel_sensor_domains.py` | 14 life-safety physical sensor divisions + `--monitor any-sensor` + Fleet-Prior CLI. |
+| `guardian_angel_io.py` | Zero-dependency CSV/TSV/NPY/NPZ/EDF/PhysioNet WFDB16 loader + NaN packet-dropout guard. |
 | `guardian_angel_vector_fleet.py` | Batch-vectorized `(N, T, C)` pure-NumPy fleet engine (1,000–10,000+ streams). |
-| `guardian_angel_army.py` | 4-tier hierarchical command bus (25 divisions / 134 channels) + ceiling test. |
+| `guardian_angel_army.py` | 4-tier hierarchical command bus (31 divisions / 170 channels) + ceiling test. |
 | `benchmark_v25_ironclad.py` | Reproducible blind, adversarial, SNR, startup-contamination, and null-control benchmark. |
 | `run_all_self_tests.py` | Runs the complete core and full self-test suite. |
 | `guardian_angel_horolog_bridge.py` | Optional bridge to public [Horolog-312](https://github.com/hugstr33s-art/horolog-312) (never required). |
@@ -155,8 +161,9 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 ---
 
 <details>
-<summary><strong>Detailed Version History (v2.5.1 down to v1.3.0)</strong></summary>
+<summary><strong>Detailed Version History (v2.6.0 down to v1.3.0)</strong></summary>
 
+- **v2.6.0:** Expanded to **31 Divisions (17 Medical + 14 Public/Life-Safety Physical Sensors: `water-watch`, `wildfire-watch`, `rail-watch`, `hydro-watch`, `coldchain-watch`, `plant-watch`)**; added zero-dependency `guardian_angel_io.py` (CSV/TSV/NPY/EDF/PhysioNet WFDB16 + `SIGNAL_DROPOUT_NAN` packet-dropout guard); wired **Healthy-Fleet Reference Envelope** (`--save-prior` / `--prior-envelope`) directly into `UniversalDomainMonitor` & `NDomainMetaBus`; upgraded Velocity-Gated EMA cutting `anomaly-free.csv` false `HIGH` to `11.27%` (`ema=0.03`) / `0.00%` (`ema=0.08`); made `run_all_self_tests.py` standalone-first (8/8 green in 3.5s with zero sibling repos).
 - **v2.5.1:** Added `benchmark_v25_ironclad.py` & `benchmark_v25_ironclad_results.json` proving blind SKAB detection (onset hidden), 3 startup contamination regimes (including 100% in-fault fleet-reference catch `33/33`), adversarial spoofing, +20 dB → 0 dB SNR curve, vectorized real-SKAB accuracy/speed, and shuffled-label null control.
 - **v2.5.0:** Added `guardian_angel_vector_fleet.py` (~495× batch-vectorized pure-NumPy dual-layer engine), tested up to 10,000 synthetic 6-ch streams (`60,000` channels) at `23.71 Hz` on 2 CPU cores.
 - **v2.4.0:** Added 4-Tier Hierarchical Command Chain (`Frontline Angels -> Sergeants -> 24 Colonels -> 1 General`, zero units dropped) and `--ceiling-test`.

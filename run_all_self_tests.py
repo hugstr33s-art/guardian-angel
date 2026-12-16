@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel v2.0.0 Research Suite.
-  - Default: 16/16 Core Monitors (all Astrarium v2.3.0 84-Clock + Signal Integrity v1.3 + Meta-Supervisor + Watchmaker v9.2 subtools)
-  - `--full`: 19/19 Complete Suite + Groupings (adds 4-Unit Squad, 12-Angel Council, 12+1 Binder)
+Unified Self-Test Runner for the Guardian-Angel v2.6.0 Research Suite.
+  - Default (`--self-test-all`): Runs all 8/8 100% standalone pure-NumPy core tests
+    (zero external repos required), plus any optional Astrarium v2.3 / Watchmaker v9.2
+    tests if those sibling repos are present.
+  - `--full`: Also includes optional 4-Unit Squad, 12-Angel Council, and 12+1 Binder groupings.
 
-RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
+RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR CERTIFIED SAFETY DEVICE.
 """
 
 import argparse
@@ -15,38 +17,56 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
-CORE_TESTS = [
-    ("Guardian-Angel × Astrarium v2.3.0 (NICU/Womb/Birth + HTML)", ["guardian_angel_astrarium_v23.py", "--self-test"]),
-    ("Night-Watch v0.5 × Astrarium v2.3.0 (84-Clock Pediatric EEG)", ["subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py", "--self-test"]),
-    ("Heart-Watch v0.3 × Astrarium v2.3.0 (84-Clock Cardiac ECG)", ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py", "--self-test"]),
-    ("Breath-Watch v0.1 × Astrarium v2.3.0 (84-Clock Resp/Apnea)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py", "--self-test"]),
-    ("Sepsis-Watch v0.1 × Astrarium v2.3.0 (84-Clock ICU Vitals)", ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py", "--self-test"]),
-    ("Signal Integrity v2.0 Dual-Layer (Pure-NumPy)",       ["guardian_angel_signal_integrity.py", "--self-test"]),
-    ("Hierarchical Meta-Supervisor (Tier-1 + Tier-2 Astrarium)",   ["guardian_angel_meta_supervisor.py", "--self-test"]),
-    ("Guardian-Angel Open-Source v0.4 (Watchmaker v9.2)",          ["subtools/guardian_angel_open_source/watchmaker_guardian_angel_v04.py", "--self-test"]),
-    ("Night-Watch Classic v0.3 (Watchmaker v9.2)",                 ["subtools/nightwatch_pediatric/watchmaker_nightwatch_v03.py", "--self-test"]),
-    ("Heart-Watch Classic v0.1 (Watchmaker v9.2)",                 ["subtools/heartwatch_cardiac/watchmaker_heartwatch_v01.py", "--self-test"]),
-    ("Optional Public Horolog-312 Bridge (Standalone-Safe)",        ["guardian_angel_horolog_bridge.py", "--self-test"]),
-    ("Universal Pluggable N-Domain Medical Bus", ["guardian_angel_domain_bus.py"]),
-    ("Expanded 10-Specialty Medical Suite (17 total domains)", ["guardian_angel_medical_specialties.py", "--self-test"]),
-    ("Universal Physical Sensor Divisions (8 Industries + Any-CSV)", ["guardian_angel_sensor_domains.py", "--self-test"]),
-    ("Guardian-Angel Army (25 Divisions / 134 Ch) + 1 Horolog General", ["guardian_angel_army.py", "--self-test", "--general"]),
-    ("Vectorized High-Density Angel Fleet (1,000+ units / 6,000+ ch in <10 ms)", ["guardian_angel_vector_fleet.py", "--self-test"]),
+STANDALONE_TESTS = [
+    ("Signal Integrity v2.6 Dual-Layer + NaN-Dropout + Velocity-Gated EMA", ["guardian_angel_signal_integrity.py", "--self-test"]),
+    ("Universal IO Loader (CSV/TSV/NaN-Dropout/NPY/EDF/PhysioNet WFDB16)",  ["guardian_angel_io.py", "--self-test"]),
+    ("Universal Pluggable N-Domain Bus + Fleet-Prior Guard",                ["guardian_angel_domain_bus.py", "--self-test"]),
+    ("Expanded 10-Specialty Medical Suite (17 medical domains)",            ["guardian_angel_medical_specialties.py", "--self-test"]),
+    ("Universal Physical & Life-Safety Sensor Divisions (14 domains)",      ["guardian_angel_sensor_domains.py", "--self-test"]),
+    ("Guardian-Angel Army (31 Divisions / 170 Ch) + 1 Horolog General",     ["guardian_angel_army.py", "--self-test", "--general"]),
+    ("Vectorized High-Density Angel Fleet (1,000+ units / 6,000+ ch)",      ["guardian_angel_vector_fleet.py", "--self-test"]),
+    ("Optional Public Horolog-312 Bridge (Standalone-Safe)",                ["guardian_angel_horolog_bridge.py", "--self-test"]),
+]
+
+OPTIONAL_ASTRARIUM_TESTS = [
+    ("Guardian-Angel × Astrarium v2.3.0 (NICU/Womb/Birth + HTML)",          ["guardian_angel_astrarium_v23.py", "--self-test"]),
+    ("Night-Watch v0.5 × Astrarium v2.3.0 (84-Clock Pediatric EEG)",        ["subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py", "--self-test"]),
+    ("Heart-Watch v0.3 × Astrarium v2.3.0 (84-Clock Cardiac ECG)",          ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py", "--self-test"]),
+    ("Breath-Watch v0.1 × Astrarium v2.3.0 (84-Clock Resp/Apnea)",          ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py", "--self-test"]),
+    ("Sepsis-Watch v0.1 × Astrarium v2.3.0 (84-Clock ICU Vitals)",          ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py", "--self-test"]),
+    ("Hierarchical Meta-Supervisor (Tier-1 + Tier-2 Astrarium)",            ["guardian_angel_meta_supervisor.py", "--self-test"]),
+    ("Guardian-Angel Open-Source v0.4 (Watchmaker v9.2)",                   ["subtools/guardian_angel_open_source/watchmaker_guardian_angel_v04.py", "--self-test"]),
+    ("Night-Watch Classic v0.3 (Watchmaker v9.2)",                          ["subtools/nightwatch_pediatric/watchmaker_nightwatch_v03.py", "--self-test"]),
+    ("Heart-Watch Classic v0.1 (Watchmaker v9.2)",                          ["subtools/heartwatch_cardiac/watchmaker_heartwatch_v01.py", "--self-test"]),
 ]
 
 GROUPING_TESTS = [
-    ("4-Unit Collaborative Squad Gauntlet (1,680 Clocks)",          ["guardian_angel_squad_gauntlet.py"]),
-    ("12-Angel Collaborative Council (5,040 Clocks)",               ["guardian_angel_12_council.py"]),
-    ("3-Tier 12+1 Astrarium Binder Self-Test (5,124 Clocks)",       ["guardian_angel_12_astrarium_binder.py", "--self-test"]),
+    ("4-Unit Collaborative Squad Gauntlet (1,680 Clocks)",                  ["guardian_angel_squad_gauntlet.py"]),
+    ("12-Angel Collaborative Council (5,040 Clocks)",                       ["guardian_angel_12_council.py"]),
+    ("3-Tier 12+1 Astrarium Binder Self-Test (5,124 Clocks)",               ["guardian_angel_12_astrarium_binder.py", "--self-test"]),
 ]
 
 
+def _has_astrarium_v2() -> bool:
+    try:
+        import guardian_angel_paths
+        return guardian_angel_paths.find_astrarium_v2_dir() is not None
+    except Exception:
+        return False
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel v2.0.0 Suite Self-Test Runner")
-    ap.add_argument("--full", action="store_true", help="Include v4 Helic, 4-Unit Squad, 12-Council, and 12+1 Binder (19/19)")
+    ap = argparse.ArgumentParser(description="Guardian-Angel v2.6.0 Suite Self-Test Runner")
+    ap.add_argument("--full", action="store_true", help="Include optional Astrarium/Watchmaker groupings if installed")
     args = ap.parse_args()
 
-    tests = CORE_TESTS + (GROUPING_TESTS if args.full else [])
+    has_opt = _has_astrarium_v2()
+    tests = list(STANDALONE_TESTS)
+    if has_opt:
+        tests.extend(OPTIONAL_ASTRARIUM_TESTS)
+        if args.full:
+            tests.extend(GROUPING_TESTS)
+
     t_all = time.time()
     env = os.environ.copy()
     env.setdefault("OMP_NUM_THREADS", "1")
@@ -71,7 +91,13 @@ def main():
             print(proc.stderr[-800:], flush=True)
             sys.exit(1)
 
-    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL SUITE SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
+    if not has_opt:
+        print(
+            "\n[Note] Optional Astrarium v2.3 / Watchmaker sibling engines are not installed; "
+            "skipped optional engine tests (Guardian-Angel standalone core is 100% self-contained).",
+            flush=True,
+        )
+    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v2.6.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
 
 
 if __name__ == "__main__":

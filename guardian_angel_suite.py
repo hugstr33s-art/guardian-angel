@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.5.0"
-ENGINE_VERSION = "2.5.0-final"
+VERSION = "2.6.0"
+ENGINE_VERSION = "2.6.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -45,14 +45,21 @@ MONITORS = {
     "seismic-watch":    ("Seismic-Watch: Geophysics, Hydrology & Environmental Sensors",            ["guardian_angel_sensor_domains.py", "--division", "seismic-watch"]),
     "robotics-watch":   ("Robotics-Watch: Joint Torque, Actuators & Encoder Phase",                 ["guardian_angel_sensor_domains.py", "--division", "robotics-watch"]),
     "datacenter-watch": ("DataCenter-Watch: Server Thermal, Cooling & PDU Power",                   ["guardian_angel_sensor_domains.py", "--division", "datacenter-watch"]),
-    "any-sensor":       ("Zero-Config Any-Sensor CSV Monitor (Drop in any multi-channel CSV)",      ["guardian_angel_sensor_domains.py"]),
+    "water-watch":      ("Water-Watch: Drinking Water, Pipelines & Chemical Safety (pH/Turb/Cl2)",  ["guardian_angel_sensor_domains.py", "--division", "water-watch"]),
+    "wildfire-watch":   ("Wildfire-Watch: Wildfire Ignition, Air Quality & Hazmat Gas (PM2.5/CO)",  ["guardian_angel_sensor_domains.py", "--division", "wildfire-watch"]),
+    "rail-watch":       ("Rail-Watch: Hotbox Bearings, Axles & Transit Safety (Temp/Accel/Brake)",  ["guardian_angel_sensor_domains.py", "--division", "rail-watch"]),
+    "hydro-watch":      ("Hydro-Watch: Flash Flood, Levee & Landslide Warning (Stage/Pore/Tilt)",   ["guardian_angel_sensor_domains.py", "--division", "hydro-watch"]),
+    "coldchain-watch":  ("ColdChain-Watch: Vaccine, Blood Bank & Food Cold-Chain Integrity",        ["guardian_angel_sensor_domains.py", "--division", "coldchain-watch"]),
+    "plant-watch":      ("Plant-Watch: Boiler, Pressure Vessel & Thermal Plant Safety",             ["guardian_angel_sensor_domains.py", "--division", "plant-watch"]),
+    "any-sensor":       ("Zero-Config Any-Sensor Monitor (CSV/TSV/NPY/EDF/WFDB + Fleet Prior)",     ["guardian_angel_sensor_domains.py"]),
+    "io-loader":        ("Universal File Loader & NaN-Dropout Inspector (CSV/TSV/NPY/EDF/WFDB16)",  ["guardian_angel_io.py"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
-    "army":             ("Guardian-Angel Army (25 Divisions / 134 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
+    "army":             ("Guardian-Angel Army (31 Divisions / 170 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
-    "integrity":        ("Signal Integrity v2.2 (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
+    "integrity":        ("Signal Integrity v2.6 (Dual-Layer + NaN-Dropout + Velocity-Gated EMA) (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
     "specialties":      ("All 10 Expanded Medical Specialties Registry & Self-Test",                ["guardian_angel_medical_specialties.py"]),
-    "sensor-domains":   ("All 8 Universal Physical Sensor Divisions Registry & Self-Test",          ["guardian_angel_sensor_domains.py"]),
+    "sensor-domains":   ("All 14 Universal Physical & Life-Safety Sensor Divisions Registry & Self-Test",          ["guardian_angel_sensor_domains.py"]),
     "meta":             ("Tier-2 Hierarchical Meta-Supervisor (420 Clocks + tau_coherence)",        ["guardian_angel_meta_supervisor.py"]),
     "squad":            ("4-Unit Collaborative Squad (1,680 Clocks)",                               ["guardian_angel_squad_gauntlet.py"]),
     "council":          ("12-Angel Collaborative Council (5,040 Clocks, Organ-Agnostic)",           ["guardian_angel_12_council.py"]),
@@ -67,13 +74,13 @@ def main():
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
     ap.add_argument("--list", action="store_true", help="List all 25 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run 16/16 core suite self-test (add --full for 19/19 including groupings)")
-    ap.add_argument("--self-test-full", action="store_true", help="Run full 19/19 self-test including Squad, 12-Council, and 12+1 Binder")
+    ap.add_argument("--self-test-all", action="store_true", help="Run 17/17 core suite self-test (add --full for 20/20 including groupings)")
+    ap.add_argument("--self-test-full", action="store_true", help="Run full 20/20 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (25-Division Army: 17 Medical + 8 Physical Sensors + Any-CSV + Optional Horolog-312 General)")
+        print(f"Guardian-Angel v{VERSION} (31-Division Army: 17 Medical + 14 Life-Safety Physical Sensors + Any-CSV + Optional Horolog-312 General)")
         return
 
     if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):
