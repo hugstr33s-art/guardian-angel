@@ -1,6 +1,6 @@
-# Guardian-Angel v2.9.4
+# Guardian-Angel v3.0.0
 
-**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
+**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 132-division, 7-Horolog Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -108,7 +108,7 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 | | `gait-watch` | Parkinson's Freezing-of-Gait & Rehab (IMU + sEMG) |
 | | `metabolic-watch` | Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA) |
 
-### 26 Public, Planetary, Worker & AI Safety Divisions (43 Total Divisions)
+### 132 Total Life-Safety Divisions Across 6 Theaters + 7 Horolog Generals (2,184 Connections)
 
 - **Zero-Config Any File (CSV / TSV / NPY / EDF / PhysioNet WFDB16):** `--monitor any-sensor --csv your_file.csv`
 - **Public & Life-Safety Infrastructure:** `water-watch` (drinking water/pipelines/chemical safety), `wildfire-watch` (wildfire ignition/air quality/hazmat gas), `rail-watch` (hotbox bearings/axles/transit), `hydro-watch` (flash floods/levees/landslides), `coldchain-watch` (vaccines/blood banks/food safety), `plant-watch` (boilers/pressure vessels/thermal plants).
@@ -116,7 +116,9 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 - **Extreme Human Safety & First Responders:** `mine-watch` (underground gas/roof strain), `lifesupport-watch` (cabin/submersible/hyperbaric), `responder-watch` (firefighter/EMT biometrics + SCBA), `elder-watch` (solo-living heat/cold/CO/fall safety).
 - **AI Safety, Continuity & Embodied Defense:** `ai-runtime-watch` (LLM/agent cognitive drift, entropy & latency), `ai-hardware-watch` (GPU/NPU die temp, HBM ECC, VRM & UPS), `embodied-ai-watch` (robot/vehicle sensor-spoofing shield), `ai-memory-watch` (long-term memory & identity continuity).
 - **Core Physical & Industrial Divisions:** `industrial-watch` (pumps/turbines/SKAB), `grid-watch` (power grids), `battery-watch` (EV/thermal runaway), `aero-watch` (drones/aerospace/marine), `structural-watch` (bridges/dams/turbines), `seismic-watch` (geophysics/crustal), `robotics-watch` (actuators/encoders), `datacenter-watch` (server thermal/PDU).
-- **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor army` (all 43 divisions / 242 channels), `--monitor vector-fleet` (batch-vectorized high-density engine), `--monitor domain-bus`, `--monitor io-loader`.
+- **7-Horolog Multi-General High Command (`--monitor army`):** **132 distinct divisions (776 simultaneous live channels)** organized into **6 dedicated Theater Horolog Generals** (`HOROLOG-PEDIATRIC`, `HOROLOG-CLINICAL`, `HOROLOG-PUBLIC-HEALTH`, `HOROLOG-PLANETARY`, `HOROLOG-INFRASTRUCTURE`, `HOROLOG-AI-SAFETY`) + **1 Supreme Joint Horolog General (`HOROLOG-SUPREME`)** = **7 Horologs (312 connections each = 2,184 total connections)**.
+- **New v3.0.0 Pediatric & Expanded Corps Suites:** `--monitor child-safety` (17 pediatric/maternal/child-community divisions: `picu-shock-watch`, `nicu-apnea-watch`, `nicu-incubator-watch`, `ped-asthma-watch`, `ped-dka-watch`, `postpartum-watch`, `sids-crib-watch`, `ped-anaphylaxis-watch`, `hotcar-watch`, `pool-drown-watch`, `schoolbus-watch`, `heatwave-watch`, `tornado-watch`, `dam-levee-watch`, `smoke-shelter-watch`, `hospital-o2-watch`, `radiology-safety-watch`) and `--monitor expanded-corps` (72 multi-theater life-safety divisions across all 6 theaters).
+- **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor vector-fleet` (batch-vectorized 10,000-stream / 60,000-channel engine), `--monitor domain-bus`, `--monitor io-loader`.
 - **Optional Horolog Bridge:** `--monitor horolog` (100% optional; Guardian-Angel never requires downloading Horolog).
 
 ---
@@ -199,8 +201,9 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 ---
 
 <details>
-<summary><strong>Detailed Version History (v2.9.0 down to v1.3.0)</strong></summary>
+<summary><strong>Detailed Version History (v3.0.0 down to v1.3.0)</strong></summary>
 
+- **v3.0.0:** **Tripled the Guardian-Angel Army from 43 → 132 Distinct Life-Safety Divisions (776 simultaneous live channels)** and upgraded High Command to **7 Horolog Generals (`MultiHorologCommand`: 6 Theater Horolog Generals + 1 Supreme Joint Horolog General = 2,184 connections)** by adding `guardian_angel_child_life_safety.py` (+17 pediatric/maternal/child-community divisions) and `guardian_angel_expanded_corps.py` (+72 multi-theater divisions) plus expanded hard life-safety bounds (`inc_temp_c`, `cabin_temp_c`, `wbgt_c`, `o2_line_psi`, `o2_purity`, `rad_usvh`, `cl2_ppm`, `nh3_ppm`, `ketone_mmol`, `shock_idx`, `brake_psi`, `cohb_pct`, `rso2_brain`). Verified **12/12 standalone self-tests**.
 - **v2.9.4:** Clean-clone end-to-end audit fixes: routed Core-7 medical CLI flags (`--monitor sepsis/birth/heart/breath/nicu/womb/night`) cleanly to the standalone pure-NumPy engine when optional Astrarium v2.3 is absent (zero `ModuleNotFoundError` on clean GitHub clones), added graceful short-CSV auto-windowing in `--monitor integrity`, and added `audit_unit_plausibility()` (`UNIT_MISMATCH_TEMP_FAHRENHEIT`, `UNIT_MISMATCH_SPO2_FRACTION`, `UNIT_MISMATCH_GLUCOSE_MMOL`) plus explicit `TEMP_F` and `GLUCOSE_MMOL` bounds.
 - **v2.9.3:** Deep presumption-audit hardening: fixed the 25%-window blind spot (sudden `>= 4`-sample consecutive arrest/SVT/toxic-gas spikes now trigger `CRITICAL` immediately instead of waiting for 25% of a 60s window), added hospital header normalization (`SpO2 (%)`, `Heart Rate`, `FHR (bpm)`), separated post-delivery belt removal (`CHECK_PATIENT_AND_PROBE`) from bradycardia-preceded terminal arrest (`CRITICAL`) to prevent alarm fatigue, added `test_full_system_gauntlet.py` (4,215+ checks), and documented CO-oximetry / skin-tone / unit-mismatch blind spots in `README.md`.
 - **v2.9.2:** Full red-team self-audit fixes across all 43 divisions: fixed terminal 0-bpm arrest detection in `BirthGuardian.score_recording()`, lowered `ICUHypoxiaGuardian` SpO2 floor to `10%` (`<= 85%` -> `CRITICAL_SEVERE_HYPOXIA`), added unreadable/zero maternal BP & severe hypoxia checks in `MaternalFetalGuardian`, expanded `DEFAULT_LIFE_SAFETY_BOUNDS` to cover exact channel names across all 43 divisions, wired `enforce_hard_bounds=True` into all real-file `--csv` CLI paths, and hardened `VectorizedAngelFleet` against `NaN`/`Inf` Colonel-bucket poisoning.

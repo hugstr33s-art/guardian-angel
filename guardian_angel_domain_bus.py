@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.4"
+VERSION = "3.0.0"
 
 
 def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
@@ -120,6 +120,21 @@ DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] =
     "ups_soc": (15.0, None),
     "temp_f": (95.0, 104.0),
     "glucose_mmol": (3.0, 16.7),
+    # v3.0.0 Pediatric, Maternal, Hospital-O2 & Hazmat Life-Safety Bounds:
+    "inc_temp_c": (31.0, 39.0),
+    "crib_temp_c": (16.0, 29.0),
+    "cabin_temp_c": (None, 38.0),
+    "wbgt_c": (None, 32.0),
+    "o2_line_psi": (45.0, 60.0),
+    "o2_purity": (90.0, None),
+    "rad_usvh": (None, 10.0),
+    "cl2_ppm": (None, 1.0),
+    "nh3_ppm": (None, 25.0),
+    "ketone_mmol": (None, 3.0),
+    "shock_idx": (None, 1.0),
+    "brake_psi": (60.0, None),
+    "cohb_pct": (None, 10.0),
+    "rso2_brain": (50.0, None),
 }
 
 

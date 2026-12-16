@@ -11,9 +11,9 @@ full-capacity 50-channel handoff to public Horolog-312 Standard Edition R3 ("The
     - Tier 2 — Sergeants (Squad Leaders)   : Supervise squads of frontline Angels, separating pure wire swaps
                                              & flatlines from real physical shifts at the squad level.
     - Tier 3 — 24 Colonels (Ward Officers) : Exactly 24 officers mapping 1-to-1 onto Horolog-312's 24 Primary
-                                             God's Eyes (48 channels total: ch0 = brigade peak real shift,
+                                             primary Horolog traces (48 channels total: ch0 = brigade peak real shift,
                                              ch1 = brigade watcher/consensus drift) so NO unit is ever dropped!
-    - Tier 4 — 1 Horolog General (312 Eyes): Watches all 24 Colonels + Trace 25 (HQ Strategic Consensus:
+    - Tier 4 — 1 Horolog General (312 connections): Watches all 24 Colonels + Trace 25 (HQ Strategic Consensus:
                                              [army_peak_z, active_brigade_fraction]) = 50 full command channels,
                                              using Horolog's 288 watchers to spot cross-brigade cascades!
 
@@ -32,8 +32,10 @@ from guardian_angel_horolog_bridge import locate_public_horolog_cli
 from guardian_angel_medical_specialties import MEDICAL_SPECIALTIES, _gen_synthetic_window
 from guardian_angel_sensor_domains import SENSOR_DIVISIONS
 from guardian_angel_human_ai_safety import HUMAN_AI_SAFETY_DIVISIONS
+from guardian_angel_child_life_safety import CHILD_LIFE_SAFETY_DIVISIONS
+from guardian_angel_expanded_corps import EXPANDED_CORPS_DIVISIONS
 
-VERSION = "2.7.0"
+VERSION = "3.0.0"
 
 CORE_MEDICAL_7: Dict[str, DomainSpec] = {
     "nicu":   DomainSpec("nicu",   "NICU Neonatal EEG",   "Neonatology",   ("Fp1", "Fp2", "C3", "C4", "O1", "O2"), 128.0),
@@ -50,6 +52,8 @@ ARMY_25_DIVISIONS.update(CORE_MEDICAL_7)
 ARMY_25_DIVISIONS.update(MEDICAL_SPECIALTIES)
 ARMY_25_DIVISIONS.update(SENSOR_DIVISIONS)
 ARMY_25_DIVISIONS.update(HUMAN_AI_SAFETY_DIVISIONS)
+ARMY_25_DIVISIONS.update(CHILD_LIFE_SAFETY_DIVISIONS)
+ARMY_25_DIVISIONS.update(EXPANDED_CORPS_DIVISIONS)
 ARMY_ALL_DIVISIONS = ARMY_25_DIVISIONS
 
 
@@ -87,7 +91,7 @@ class GuardianAngelArmy:
             sgt_id = f"SGT-{len(self.sergeants) + 1:03d}"
             self.sergeants[sgt_id] = keys[idx : idx + self.squad_size]
 
-        # Tier 3: Exactly 24 Colonels (1-to-1 with Horolog-312's 24 Primary God's Eyes)
+        # Tier 3: Exactly 24 Colonels (1-to-1 with Horolog-312's 24 Primary Traces / 312 connections)
         sgt_ids = list(self.sergeants.keys())
         self.colonels: Dict[str, List[str]] = {f"COL-{i + 1:02d}": [] for i in range(24)}
         for idx, sgt_id in enumerate(sgt_ids):
@@ -151,7 +155,7 @@ class GuardianAngelArmy:
                 "lead_unit": lead_u,
             }
 
-        # Tier 3 Rollup: 24 Colonels (1-to-1 with Horolog-312's 24 Primary God's Eyes)
+        # Tier 3 Rollup: 24 Colonels (1-to-1 with Horolog-312's 24 Primary Traces / 312 connections)
         col_reports: Dict[str, Dict[str, object]] = {}
         active_colonels = 0
         for col_id, sgt_list in self.colonels.items():
@@ -268,13 +272,147 @@ def pack_army_to_horolog_general(
     return home, live, steps, meta
 
 
+
+
+THEATER_ASSIGNMENT_RULES = (
+    ("HOROLOG-PEDIATRIC", ("nicu", "womb", "birth", "night", "maternal", "picu", "ped-", "postpartum", "sids-", "fetal-", "daycare", "playground", "infant-", "hotcar", "pool-drown", "schoolbus")),
+    ("HOROLOG-CLINICAL", ("heart", "breath", "sepsis", "or-watch", "neuro-icu", "sleep-watch", "dialysis", "epilepsy", "gait", "trauma", "onco-cardio", "metabolic", "burn-icu", "stroke-", "pulm-embolism", "ventilator", "transplant", "pacemaker", "gi-bleed", "opioid-", "heatstroke-er", "hypothermia", "blood-transfusion", "ambulance")),
+    ("HOROLOG-PUBLIC-HEALTH", ("water-", "coldchain", "epidemic", "indoor-safety", "elder-", "smoke-shelter", "hospital-o2", "lead-water", "algal-", "well-water", "desalination", "grain-silo", "food-pasteur", "pharma-", "bloodbank", "mosquito-", "pollen-", "septic-", "shelter-power")),
+    ("HOROLOG-PLANETARY", ("wildfire", "hydro-", "seismic", "ocean-", "hazard-net", "heatwave", "tornado", "dam-levee", "radiology", "earthquake", "volcano", "avalanche", "landslide", "hurricane", "ice-storm", "dust-storm", "lightning", "rip-current", "space-weather", "drought-fire", "sinkhole")),
+    ("HOROLOG-INFRASTRUCTURE", ("industrial", "grid-", "battery", "aero-", "structural", "datacenter", "rail-", "plant-", "mine-", "lifesupport", "responder", "tunnel-", "bridge-", "pipeline-", "crane-", "elevator-", "maritime-", "aviation-", "confined-space", "coldstorage", "substation-", "nuclear-", "ev-charger")),
+    ("HOROLOG-AI-SAFETY", ("robotics", "ai-", "embodied-ai", "surgical-bot", "av-perception", "drone-swarm", "scada-plc", "llm-safety", "rag-poison", "cobot-", "prosthetic-bci", "insulin-pump", "gnss-spoof", "edge-sensor")),
+)
+
+
+def classify_theater(division_key: str) -> str:
+    for theater, prefixes in THEATER_ASSIGNMENT_RULES:
+        if any(division_key.startswith(p) for p in prefixes):
+            return theater
+    return "HOROLOG-INFRASTRUCTURE"
+
+
+class MultiHorologCommand:
+    """
+    7-Horolog Multi-General High Command (6 Theater Horolog Generals + 1 Supreme Joint General = 7 x 312 = 2,184 connections):
+      - Each of the 6 Theater Horolog Generals commands its own dedicated GuardianAngelArmy
+        (Frontline Angels -> Sergeants -> 24 Theater Colonels -> 25-trace Horolog-312 pack).
+      - Horolog General #7 (HOROLOG-SUPREME) fuses all 6 Theater Horolog Generals into one
+        Supreme 25-trace (n_win, 25, 128, 2) strategic pack to catch cross-theater planetary cascades!
+    """
+
+    def __init__(self, specs: Optional[Sequence[DomainSpec]] = None, ema_alpha: Optional[float] = None):
+        use_specs = list(specs) if specs is not None else list(ARMY_ALL_DIVISIONS.values())
+        self.by_theater: Dict[str, List[DomainSpec]] = {t: [] for t, _ in THEATER_ASSIGNMENT_RULES}
+        for s in use_specs:
+            self.by_theater[classify_theater(s.key)].append(s)
+        self.theater_armies: Dict[str, GuardianAngelArmy] = {
+            t: GuardianAngelArmy(custom_specs=t_specs, ema_alpha=ema_alpha)
+            for t, t_specs in self.by_theater.items()
+            if t_specs
+        }
+        self.n_horologs = len(self.theater_armies) + 1  # 6 Theater Generals + 1 Supreme Joint General = 7!
+        self.total_connections = self.n_horologs * 312
+
+    def fit_baselines(self, calm_by_division: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
+        audits = {}
+        for t, army in self.theater_armies.items():
+            sub = {s.key: calm_by_division[s.key] for s in army.specs if s.key in calm_by_division}
+            audits[t] = army.fit_baselines(sub)
+        return {"all_clean": all(a["all_clean"] for a in audits.values()), "theaters": audits}
+
+    def step(self, live_by_division: Dict[str, np.ndarray], label: str = "") -> Dict[str, object]:
+        theater_snaps = {}
+        crisis_theaters = []
+        total_real = 0
+        total_flips = 0
+        total_flats = 0
+        max_z = 0.0
+        for t, army in self.theater_armies.items():
+            sub = {s.key: live_by_division[s.key] for s in army.specs if s.key in live_by_division}
+            snap = army.step(sub, label=label)
+            theater_snaps[t] = snap
+            if snap["real_shift_domains"]:
+                crisis_theaters.append(t)
+            total_real += len(snap["real_shift_domains"])
+            total_flips += len(snap["pure_flip_domains"])
+            total_flats += len(snap["flat_domains"])
+            max_z = max(max_z, float(snap["max_unified_z"]))
+
+        if len(crisis_theaters) >= 2:
+            supreme_tier = "HIGH"
+            supreme_verdict = f"CROSS_THEATER_PLANETARY_CASCADE ({len(crisis_theaters)}/{len(self.theater_armies)} Horolog Theaters in crisis)"
+        elif len(crisis_theaters) == 1:
+            supreme_tier = "HIGH" if max_z >= 4.0 else "ELEVATED"
+            supreme_verdict = f"SINGLE_THEATER_CRISIS ({crisis_theaters[0]})"
+        elif total_flips > 0 or total_flats > 0:
+            supreme_tier = "SENSOR_ALERT"
+            supreme_verdict = f"THEATER_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
+        else:
+            supreme_tier = "CALM"
+            supreme_verdict = "ALL_7_HOROLOGS_CALM"
+
+        return {
+            "label": label,
+            "n_horologs": self.n_horologs,
+            "total_connections": self.total_connections,
+            "supreme_tier": supreme_tier,
+            "supreme_verdict": supreme_verdict,
+            "crisis_theaters": crisis_theaters,
+            "total_real_shifts": total_real,
+            "total_pure_flips": total_flips,
+            "total_flatlines": total_flats,
+            "max_unified_z": round(max_z, 3),
+            "theaters": theater_snaps,
+        }
+
+    def pack_all_7_horologs(
+        self,
+        calm_joint_snaps: Sequence[Dict[str, object]],
+        live_joint_snaps: Sequence[Dict[str, object]],
+    ) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        """Produce full (n_win, 25, 128, 2) Horolog-312 packs for ALL 6 Theater Generals + 1 Supreme General!"""
+        packs: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        theater_names = list(self.theater_armies.keys())
+        for t in theater_names:
+            c_sub = [s["theaters"][t] for s in calm_joint_snaps]
+            l_sub = [s["theaters"][t] for s in live_joint_snaps]
+            h, l, _, _ = pack_army_to_horolog_general(c_sub, l_sub)
+            packs[t] = (h, l)
+
+        # Supreme Joint General (#7): 24 Supreme Colonels = 6 Theaters x 4 top metrics + Trace 25 Global HQ!
+        def _joint_pack(seq: Sequence[Dict[str, object]]) -> np.ndarray:
+            arr = np.zeros((len(seq), 25, 128, 2), dtype=np.float64)
+            for wi, s in enumerate(seq):
+                for ti, t in enumerate(theater_names[:6]):
+                    ts = s["theaters"][t]
+                    cc = ts["command_chain"]
+                    base = ti * 4
+                    arr[wi, base, :, 0] = float(ts["max_unified_z"])
+                    arr[wi, base, :, 1] = float(cc["active_colonels"]) / 24.0
+                    arr[wi, base + 1, :, 0] = float(len(ts["real_shift_domains"]))
+                    arr[wi, base + 1, :, 1] = float(len(cc["crisis_colonels"])) / 24.0
+                    arr[wi, base + 2, :, 0] = float(len(ts["pure_flip_domains"]))
+                    arr[wi, base + 2, :, 1] = float(len(ts["flat_domains"]))
+                    arr[wi, base + 3, :, 0] = float(ts["max_watcher_even_z"])
+                    arr[wi, base + 3, :, 1] = 1.0 if t in s["crisis_theaters"] else 0.0
+                arr[wi, 24, :, 0] = float(s["max_unified_z"])
+                arr[wi, 24, :, 1] = float(len(s["crisis_theaters"])) / max(1, len(theater_names))
+            return arr
+
+        live_sup = list(live_joint_snaps)
+        while len(live_sup) < 4:
+            live_sup.append(live_sup[-1])
+        packs["HOROLOG-SUPREME"] = (_joint_pack(calm_joint_snaps), _joint_pack(live_sup))
+        return packs
+
+
 def run_self_test(show_general: bool = True) -> None:
     t0 = time.perf_counter()
     rng = np.random.default_rng(250312)
     army = GuardianAngelArmy()
     specs = army.specs
     total_ch = sum(len(s.channels) for s in specs)
-    assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 43
+    assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 132
 
     aud = army.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(6)] for s in specs})
     assert aud["all_clean"]
@@ -306,12 +444,26 @@ def run_self_test(show_general: bool = True) -> None:
     h, l, st, meta = pack_army_to_horolog_general(s_calm, [a1, a2, a3, a4])
     assert h.shape == (3, 25, 128, 2) and l.shape == (4, 25, 128, 2) and np.isfinite(h).all() and np.isfinite(l).all()
 
+    # Verify 7-Horolog Multi-General High Command (6 Theater Generals + 1 Supreme Joint General = 2,184 connections!)
+    mhc = MultiHorologCommand()
+    assert mhc.n_horologs == 7 and mhc.total_connections == 2184
+    mhc_aud = mhc.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(4)] for s in specs})
+    assert mhc_aud["all_clean"]
+    jc = [mhc.step({s.key: _gen_synthetic_window(s, rng, "calm") for s in specs}, label=f"jc{k}") for k in range(2)]
+    assert jc[-1]["supreme_tier"] == "CALM"
+    # Cross-theater cascade hitting Pediatric + Public Health + Planetary + AI Safety simultaneously!
+    xt = {"picu-shock-watch", "water-watch", "tornado-watch", "embodied-ai-watch"}
+    ja = mhc.step({s.key: _gen_synthetic_window(s, rng, "regime_shift" if s.key in xt else "calm") for s in specs}, label="CROSS_THEATER_4")
+    assert ja["supreme_tier"] == "HIGH" and len(ja["crisis_theaters"]) == 4
+    packs7 = mhc.pack_all_7_horologs(jc, [ja])
+    assert len(packs7) == 7 and all(lp.shape == (4, 25, 128, 2) and np.isfinite(lp).all() for _, lp in packs7.values())
+
     cli = locate_public_horolog_cli()
     gen_str = str(cli) if cli else "standalone mode OK (optional: https://github.com/hugstr33s-art/horolog-312)"
     print(
-        f"GUARDIAN-ANGEL ARMY v{VERSION} (4-TIER: ANGELS -> SERGEANTS -> 24 COLONELS -> 1 HOROLOG GENERAL) PASSED! "
-        f"(43 Divisions | {total_ch} Ch | {s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Cols | {step_ms:.1f} ms/step | "
-        f"General 25-trace pack={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
+        f"GUARDIAN-ANGEL ARMY v{VERSION} (132 DIVISIONS / {total_ch} CH + 7 HOROLOG GENERALS / 2,184 CONNECTIONS) PASSED! "
+        f"({s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Cols/Theater | {step_ms:.1f} ms/step | "
+        f"7x Horolog-312 packs={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
     )
 
 
@@ -367,7 +519,7 @@ def run_single_core_ceiling_benchmark(sizes: Sequence[int] = (100, 250, 500, 100
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=f"Guardian-Angel Army v{VERSION} (4-Tier Command Chain) + 1 Horolog General")
-    ap.add_argument("--list", action="store_true", help="List all 43 Army divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety)")
+    ap.add_argument("--list", action="store_true", help="List all 132 Army divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety)")
     ap.add_argument("--self-test", action="store_true", help="Run full 4-Tier Army + Horolog General self-test")
     ap.add_argument("--general", action="store_true", help="Enable optional public Horolog-312 General handoff check")
     ap.add_argument("--ceiling-test", action="store_true", help="Run single-core ceiling benchmark up to 1,000 units (5,360 ch)")
@@ -379,7 +531,7 @@ def main() -> None:
     if args.ceiling_test:
         run_single_core_ceiling_benchmark()
         return
-    print(f"Guardian-Angel Army v{VERSION} — 43 Divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
+    print(f"Guardian-Angel Army v{VERSION} — 132 Divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
     for i, (k, s) in enumerate(ARMY_25_DIVISIONS.items(), 1):
         print(f"  [{i:2d}] {k:<18s} | {s.field_name:<35s} | ch={len(s.channels)} | {s.title}")
 

@@ -259,8 +259,8 @@ class VectorizedAngelFleet:
             "max_unified_z": float(np.max(unified_z)),
             "max_watcher_even_z": float(np.max(watcher_even_z)),
             "crisis_colonels": crisis_cols,
-            "colonel_ch0": col_ch0,          # (24,) -> Horolog General Primary Eyes ch0
-            "colonel_ch1": col_ch1,          # (24,) -> Horolog General Primary Eyes ch1
+            "colonel_ch0": col_ch0,          # (24,) -> Horolog General Primary Traces ch0
+            "colonel_ch1": col_ch1,          # (24,) -> Horolog General Primary Traces ch1
             "trace25_hq": (float(np.max(unified_z)), float(crisis_cols) / 24.0),
         }
 
