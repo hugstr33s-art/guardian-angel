@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.1"
+VERSION = "2.9.2"
 
 
 def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
@@ -93,6 +93,31 @@ DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] =
     "cell_temp_c": (None, 60.0),
     "gpu_temp_c": (None, 95.0),
     "die_temp_c": (None, 95.0),
+    # Exact channel aliases across all 43 divisions (from full self-audit):
+    "fetal_hr": (80.0, 200.0),
+    "mat_abp": (60.0, 160.0),
+    "cgm_mgdl": (54.0, 300.0),
+    "resp_rate": (6.0, 45.0),
+    "core_temp": (35.0, 40.0),
+    "hr_bpm": (40.0, 160.0),
+    "core_t_est": (35.0, 39.5),
+    "scba_psi": (500.0, None),
+    "room_co": (None, 50.0),
+    "room_t_c": (10.0, 35.0),
+    "probe_1_c": (2.0, 8.0),
+    "probe_2_c": (2.0, 8.0),
+    "turbidity": (None, 4.0),
+    "chlorine": (0.1, 4.0),
+    "pm25": (None, 150.0),
+    "radon_bq": (None, 148.0),
+    "o2_kpa": (19.5, None),
+    "co2_kpa": (None, 0.5),
+    "cabin_psi": (10.5, 16.5),
+    "temp_core": (None, 60.0),
+    "die_temp": (None, 95.0),
+    "cell_v_min": (2.5, None),
+    "cell_v_max": (None, 4.25),
+    "ups_soc": (15.0, None),
 }
 
 
@@ -306,12 +331,17 @@ class NDomainMetaBus:
     and supports optional 25-trace export to public Horolog-312.
     """
 
-    def __init__(self, specs: Sequence[DomainSpec], ema_alpha: Optional[float] = None):
+    def __init__(
+        self,
+        specs: Sequence[DomainSpec],
+        ema_alpha: Optional[float] = None,
+        enforce_hard_bounds: bool = False,
+    ):
         if not specs:
             raise ValueError("NDomainMetaBus requires at least 1 DomainSpec.")
         self.specs: Dict[str, DomainSpec] = {s.key: s for s in specs}
         self.monitors: Dict[str, UniversalDomainMonitor] = {
-            s.key: UniversalDomainMonitor(s, ema_alpha=ema_alpha) for s in specs
+            s.key: UniversalDomainMonitor(s, ema_alpha=ema_alpha, enforce_hard_bounds=enforce_hard_bounds) for s in specs
         }
         self.history: List[Dict[str, object]] = []
 

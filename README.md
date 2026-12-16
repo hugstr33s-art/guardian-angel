@@ -1,4 +1,4 @@
-# Guardian-Angel v2.9.1
+# Guardian-Angel v2.9.2
 
 **A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
@@ -196,6 +196,7 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 <details>
 <summary><strong>Detailed Version History (v2.9.0 down to v1.3.0)</strong></summary>
 
+- **v2.9.2:** Full red-team self-audit fixes across all 43 divisions: fixed terminal 0-bpm arrest detection in `BirthGuardian.score_recording()`, lowered `ICUHypoxiaGuardian` SpO2 floor to `10%` (`<= 85%` -> `CRITICAL_SEVERE_HYPOXIA`), added unreadable/zero maternal BP & severe hypoxia checks in `MaternalFetalGuardian`, expanded `DEFAULT_LIFE_SAFETY_BOUNDS` to cover exact channel names across all 43 divisions, wired `enforce_hard_bounds=True` into all real-file `--csv` CLI paths, and hardened `VectorizedAngelFleet` against `NaN`/`Inf` Colonel-bucket poisoning.
 - **v2.9.1:** Repo-wide safety audit & universal hard-limit protection across **all 43 divisions**: added `DEFAULT_LIFE_SAFETY_BOUNDS` (`enforce_hard_bounds=True`) to `UniversalDomainMonitor` & `NDomainMetaBus` (covering HR/FHR/SpO2/Resp/EtCO2/BP/ICP/CPP/Glucose/Temp/CO/O2/CH4/H2S/CO2/Vaccine-ColdChain/Water-pH/Turbidity/Battery-GPU thermal runaway) running *before* `FLATLINE_LEAD_OFF` so pinned-flat lethal values are never masked as sensor alerts; added `CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT` to `ICUHypoxiaGuardian`; removed `<50 / >220` FHR clipping from legacy Watchmaker CTG loaders.
 - **v2.9.0:** Upgraded `guardian_angel_pediatric_core.py` to **Medicine-First Fatal-Extreme & Coupled Mother+Baby Protection**: added `MaternalFetalGuardian` (mother's HR/BP/SpO2/Temp + baby's CTG + Maternal-Fetal HR Coincidence trap), fatal `CRITICAL` overrides for BOTH `0 bpm`/severe bradycardia AND extreme high BPM (fetal SVT `>= 200`, infant `>= 220`, child `>= 180`, adult `>= 160` — never clipped to `NaN`), and age-adjusted PALS/PEWS norms.
 - **v2.8.0:** Introduced `guardian_angel_pediatric_core.py` (`BirthGuardian` + `ICUHypoxiaGuardian`) uniting One-Sided Physiological Home-Anchors with Dual-Layer Wire/Dropout Guards, plus reproducible `benchmark_v28_pediatric_proof.py` proven across 601 real PhysioNet hospital recordings (`0.7587` CTU-UHB severe acidemia ROC-AUC with `6.5×` top-vs-bottom quartile risk gap; `0.9767` BIDMC ICU hypoxia ROC-AUC catching `9/9` already-hypoxic-at-minute-0 patients). Wired into `guardian_angel_suite.py` and `run_all_self_tests.py` (**10/10 standalone tests passing**).

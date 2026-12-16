@@ -46,6 +46,10 @@ def _compute_batch_signatures(
       - win_std   : (N, C)        per-channel window standard deviation
     """
     N, T, C = X.shape
+    # Sanitize NaN/Inf per sample so a corrupted stream NEVER poisons Colonel aggregations
+    finite_mask = np.isfinite(X)
+    if not np.all(finite_mask):
+        X = np.where(finite_mask, X, ref_mean[:, None, :])
     win_mean = X.mean(axis=1)                       # (N, C)
     centered = X - win_mean[:, None, :]             # (N, T, C)
     win_std = np.sqrt(np.mean(centered * centered, axis=1))  # (N, C)

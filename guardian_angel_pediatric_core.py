@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.1"
+VERSION = "2.9.2"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -228,7 +228,10 @@ class BirthGuardian:
         severe_brady_frac = float(np.mean(valid < 80.0))
         score = float((deep_decel / 5.0) + (rel_decel / 5.0) + 2.0 * tachy_frac)
 
-        if severe_brady_frac >= 0.15 or extreme_tachy_frac >= 0.15:
+        # Red-team safety check: terminal 0-bpm / signal loss in final 2 minutes MUST escalate to CRITICAL!
+        end_n = min(len(fhr_clean), int(120 * self.fs_hz))
+        end_loss_frac = float(np.mean(~np.isfinite(fhr_clean[-end_n:]))) if end_n > 0 else 0.0
+        if severe_brady_frac >= 0.15 or extreme_tachy_frac >= 0.15 or end_loss_frac >= 0.75:
             tier = "CRITICAL"
         elif score >= 2.50:
             tier = "HIGH"
@@ -309,8 +312,12 @@ class MaternalFetalGuardian:
 
         # 2. Maternal BP (Hypotension starves placenta; Severe Hypertension = Preeclampsia/Eclampsia crisis)
         if maternal_sbp_mmhg is not None:
-            sbp = np.asarray(maternal_sbp_mmhg, dtype=np.float64)
-            sbp = sbp[np.isfinite(sbp) & (sbp > 20.0)]
+            sbp_all = np.asarray(maternal_sbp_mmhg, dtype=np.float64)
+            sbp_fin = sbp_all[np.isfinite(sbp_all)]
+            if sbp_fin.size > 0 and float(np.mean(sbp_fin <= 20.0)) >= 0.25:
+                maternal_alerts.append("MATERNAL_ZERO_OR_UNREADABLE_BP_CHECK_PATIENT")
+                maternal_tier = _escalate(maternal_tier, "CRITICAL")
+            sbp = sbp_fin[sbp_fin > 20.0]
             if sbp.size > 0:
                 med_sbp = float(np.median(sbp))
                 if med_sbp < 80.0:
@@ -335,8 +342,12 @@ class MaternalFetalGuardian:
 
         # 3. Maternal Oxygen (maternal hypoxia directly starves baby!)
         if maternal_spo2_pct is not None:
-            msp = np.asarray(maternal_spo2_pct, dtype=np.float64)
-            msp = msp[np.isfinite(msp) & (msp > 50.0)]
+            msp_all = np.asarray(maternal_spo2_pct, dtype=np.float64)
+            msp_fin = msp_all[np.isfinite(msp_all)]
+            if msp_fin.size > 0 and float(np.mean(msp_fin <= 50.0)) >= 0.25:
+                maternal_alerts.append("MATERNAL_SEVERE_HYPOXIA_OR_SIGNAL_LOSS_CHECK_PATIENT")
+                maternal_tier = _escalate(maternal_tier, "CRITICAL")
+            msp = msp_fin[msp_fin > 50.0]
             if msp.size > 0:
                 min_msp = float(np.min(msp))
                 if min_msp <= 92.0:
@@ -461,7 +472,7 @@ class ICUHypoxiaGuardian:
                     hr_flag = ("CRITICAL", "CRITICAL_SEVERE_BRADYCARDIA")
 
         spo2 = arr[:, self.spo2_idx]
-        valid_spo2 = spo2[np.isfinite(spo2) & (spo2 > 50.0)]
+        valid_spo2 = spo2[np.isfinite(spo2) & (spo2 >= 10.0)]
         min_spo2 = float(np.min(valid_spo2)) if valid_spo2.size else float("nan")
         hypoxic_burden = float(np.mean(np.maximum(0.0, self.normoxic_floor - valid_spo2))) if valid_spo2.size else 0.0
 
@@ -485,6 +496,9 @@ class ICUHypoxiaGuardian:
         elif valid_spo2.size == 0:
             tier = "CHECK_PATIENT_AND_PROBE"
             nature = "SPO2_SIGNAL_LOSS_CHECK_PATIENT_FIRST"
+        elif min_spo2 <= 85.0:
+            tier = "CRITICAL"
+            nature = "CRITICAL_SEVERE_HYPOXIA"
         elif min_spo2 <= 90.0 or hypoxic_burden >= 3.0:
             tier = "HIGH"
             nature = "HYPOXIC_DETERIORATION"

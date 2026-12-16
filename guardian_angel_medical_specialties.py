@@ -195,7 +195,7 @@ def run_specialty_csv(specialty_key: str, csv_path: Path, html_out: Path | None 
         default_window=win,
         ema_alpha=ema_alpha,
     )
-    bus = NDomainMetaBus([custom_spec], ema_alpha=ema_alpha)
+    bus = NDomainMetaBus([custom_spec], ema_alpha=ema_alpha, enforce_hard_bounds=True)
     cal_end = min(len(X), max(win * 4, int(0.2 * len(X))))
     cal_wins = [X[i : i + win] for i in range(0, cal_end - win + 1, step)]
     bus.fit_baselines({custom_spec.key: cal_wins})

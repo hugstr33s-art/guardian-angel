@@ -198,7 +198,7 @@ def run_division_file(
         default_window=win,
         ema_alpha=ema_alpha,
     )
-    bus = NDomainMetaBus([spec], ema_alpha=ema_alpha)
+    bus = NDomainMetaBus([spec], ema_alpha=ema_alpha, enforce_hard_bounds=True)
     cal_end = min(len(X), max(win * 4, int(0.2 * len(X))))
     cal_wins = [X[i : i + win] for i in range(0, cal_end - win + 1, step)]
     fleet_priors = {spec.key: load_healthy_envelope(prior_envelope)} if prior_envelope else None

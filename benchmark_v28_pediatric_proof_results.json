@@ -7,8 +7,8 @@
     "valid_scored": 540,
     "dropped_probe_loss": 8,
     "total_raw_samples": 9753177,
-    "elapsed_sec": 10.03,
-    "ms_per_birth": 18.16,
+    "elapsed_sec": 10.32,
+    "ms_per_birth": 18.69,
     "severe_acidemia_n": 42,
     "clinical_acidemia_n": 101,
     "low_apgar5_n": 46,
@@ -20,30 +20,30 @@
     "top_quartile_severe": "26/135 (19.3%)",
     "top_vs_bottom_quartile_ratio": 6.5,
     "tier_ELEVATED_or_HIGH_on_severe": {
-      "tp": 33,
-      "fn": 9,
-      "fp": 241,
-      "tn": 257,
-      "sensitivity": 0.7857,
-      "specificity": 0.5161,
-      "alert_rate": 0.5074
+      "tp": 37,
+      "fn": 5,
+      "fp": 320,
+      "tn": 178,
+      "sensitivity": 0.881,
+      "specificity": 0.3574,
+      "alert_rate": 0.6611
     },
     "tier_HIGH_on_severe": {
-      "tp": 23,
-      "fn": 19,
-      "fp": 74,
-      "tn": 424,
-      "sensitivity": 0.5476,
-      "specificity": 0.8514,
-      "alert_rate": 0.1796
+      "tp": 33,
+      "fn": 9,
+      "fp": 200,
+      "tn": 298,
+      "sensitivity": 0.7857,
+      "specificity": 0.5984,
+      "alert_rate": 0.4315
     }
   },
   "bidmc_real_icu": {
     "patients_found": 53,
     "patients_scored": 53,
     "load_errors": 0,
-    "elapsed_sec": 2.05,
-    "ms_per_patient": 38.66,
+    "elapsed_sec": 2.07,
+    "ms_per_patient": 39.08,
     "hypoxic_patients_SpO2_le_92": 10,
     "already_hypoxic_at_minute_0": 9,
     "already_hypoxic_caught_by_ICUHypoxiaGuardian": 9,
@@ -56,7 +56,7 @@
   },
   "nifeadb_1000hz_fetal_ecg": {
     "recordings_loaded": 3,
-    "elapsed_sec": 0.02,
+    "elapsed_sec": 0.017,
     "samples": [
       {
         "file": "ARR_01.hea",
