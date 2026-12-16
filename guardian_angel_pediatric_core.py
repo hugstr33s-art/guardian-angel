@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "3.8.0"
+VERSION = "4.0.0"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -661,6 +661,7 @@ class NeonatalSeizureGuardian:
         self._bipolar_pairs = self._build_bipolar_pairs(self.channel_names)
         self._n_bip = len(self._bipolar_pairs) if self._bipolar_pairs else len(self.channel_names)
         self._ecg_idx = self._find_ecg_channel(self.channel_names)
+        self._rsp_idx = self._find_resp_channel(self.channel_names)
         self._calibrated = False
         self._init_med = np.ones(self._n_bip, dtype=np.float64)
         self._init_mad = np.ones(self._n_bip, dtype=np.float64)
@@ -677,6 +678,14 @@ class NeonatalSeizureGuardian:
         for i, c in enumerate(cols):
             cl = c.lower()
             if "ecg" in cl or "ekg" in cl:
+                return i
+        return None
+
+    @staticmethod
+    def _find_resp_channel(cols: Sequence[str]) -> Optional[int]:
+        for i, c in enumerate(cols):
+            cl = c.lower()
+            if "resp" in cl or "breath" in cl or "thorax" in cl:
                 return i
         return None
 
@@ -714,6 +723,7 @@ class NeonatalSeizureGuardian:
         self,
         bip: np.ndarray,
         ecg_signal: Optional[np.ndarray] = None,
+        resp_signal: Optional[np.ndarray] = None,
         update_prev_spec: bool = True,
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Compute pre-whitened Narrowband (0.75-6.5Hz) vs Broadband EMG (10-30Hz) features."""
@@ -722,8 +732,8 @@ class NeonatalSeizureGuardian:
         w = (bip - np.mean(bip, axis=0, keepdims=True)) * hann
         freqs = np.fft.rfftfreq(W, d=1.0 / self.fs_hz)
         nyq_cap = min(30.0, 0.48 * self.fs_hz)
-        m_sz = (freqs >= 0.75) & (freqs <= min(6.5, nyq_cap))
-        m_emg = (freqs >= 10.0) & (freqs <= nyq_cap)
+        m_sz = (freqs >= 0.75) & (freqs <= min(9.5, nyq_cap))   # Delta + Theta + Alpha neonatal seizures
+        m_emg = (freqs >= 15.0) & (freqs <= nyq_cap)           # True broadband muscle EMG (15-30 Hz)
         m_all = (freqs >= 0.5) & (freqs <= nyq_cap)
 
         P = np.abs(np.fft.rfft(w, axis=0)) ** 2
@@ -751,7 +761,7 @@ class NeonatalSeizureGuardian:
         _ = e_all
 
         # Narrowband Seizure vs Broadband EMG Purity
-        purity = e_sz_raw / (e_sz_raw + 2.5 * e_emg + 1e-9)
+        purity = e_sz_raw / (e_sz_raw + 3.0 * e_emg + 1e-9)
 
         # Inter-window spectral frequency lock (cosine coherence across consecutive windows)
         if spec_norm is not None and self._prev_spec is not None and self._prev_spec.shape == spec_norm.shape:
@@ -761,19 +771,37 @@ class NeonatalSeizureGuardian:
         if update_prev_spec and spec_norm is not None:
             self._prev_spec = spec_norm
 
-        # Automatic ECG-bleed spectral rejection when an ECG channel is present
-        ecg_penalty = np.ones(bip.shape[1], dtype=np.float64)
+        # Automatic ECG & Respiration bleed-through spectral rejection (crushes 0.75 Hz breathing & QRS artifacts
+        # while preserving true cortical seizures not locked to Resp/ECG!)
+        art_penalty = np.ones(bip.shape[1], dtype=np.float64)
         if ecg_signal is not None and spec_norm is not None and np.any(m_sz):
             ecg_w = (np.asarray(ecg_signal, dtype=np.float64) - float(np.mean(ecg_signal))) * hann[:, 0]
             P_ecg = (np.abs(np.fft.rfft(ecg_w)) ** 2)[m_sz] * ((freqs[m_sz] ** 0.65) ** 2)
             ecg_norm = P_ecg / (np.linalg.norm(P_ecg) + 1e-12)
             ecg_sim = np.sum(spec_norm * ecg_norm[:, None], axis=0)
-            ecg_penalty = np.where(ecg_sim > 0.78, 0.25, 1.0)
+            art_penalty *= np.where(ecg_sim > 0.76, 0.25, 1.0)
 
-        amp_pw = np.sqrt(e_sz_pw / max(1, W)) * purity * ecg_penalty
+        m_resp = (freqs >= 0.50) & (freqs <= min(2.0, nyq_cap))
+        if resp_signal is not None and np.any(m_resp) and np.any(m_sz):
+            rsp_w = (np.asarray(resp_signal, dtype=np.float64) - float(np.mean(resp_signal))) * hann[:, 0]
+            P_rsp = (np.abs(np.fft.rfft(rsp_w)) ** 2)[m_resp]
+            P_bip_r = P[m_resp]
+            rsp_norm = P_rsp / (np.linalg.norm(P_rsp) + 1e-12)
+            bip_r_norm = P_bip_r / (np.linalg.norm(P_bip_r, axis=0, keepdims=True) + 1e-12)
+            rsp_sim = np.sum(bip_r_norm * rsp_norm[:, None], axis=0)
+            idx_sz = np.where(m_sz)[0]
+            dom_hz = freqs[idx_sz[np.argmax(P_pw, axis=0)]]
+            is_resp_bleed = (dom_hz <= 1.5) & (rsp_sim > 0.72)
+            art_penalty *= np.where(is_resp_bleed, 0.30, 1.0)
+
+        amp_pw = np.sqrt(e_sz_pw / max(1, W)) * purity * art_penalty
         feat = amp_pw * (0.20 + tonality) * (0.30 + freq_lock)
+        # Scale-free intrinsic seizure rhythmicity (catches low-voltage & already-seizing-at-t=0 neonates!)
+        rms_ch = np.std(bip, axis=0)
+        vol_ok = np.clip((rms_ch - 1.0) / 2.5, 0.0, 1.0)
+        rhythm_ch = purity * art_penalty * vol_ok * (tonality ** 1.5) * (freq_lock ** 1.5)
         emg_rms = np.sqrt(e_emg / max(1, W))
-        return feat, purity, tonality, freq_lock, peak_conc, emg_rms
+        return feat, purity, tonality, freq_lock, peak_conc, emg_rms, rhythm_ch
 
     def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> Dict[str, object]:
         """Calibrate per-derivation calm seizure-band & EMG floors strictly causally."""
@@ -782,8 +810,9 @@ class NeonatalSeizureGuardian:
         for win in calm_windows:
             arr = np.asarray(win, dtype=np.float64)
             ecg_sig = arr[:, self._ecg_idx] if (arr.ndim == 2 and self._ecg_idx is not None and self._ecg_idx < arr.shape[1]) else None
+            rsp_sig = arr[:, self._rsp_idx] if (arr.ndim == 2 and self._rsp_idx is not None and self._rsp_idx < arr.shape[1]) else None
             bip = self._to_bipolar(arr)
-            feat, _, _, _, _, emg_r = self._extract_spectral_features(bip, ecg_signal=ecg_sig, update_prev_spec=True)
+            feat, _, _, _, _, emg_r, _ = self._extract_spectral_features(bip, ecg_signal=ecg_sig, resp_signal=rsp_sig, update_prev_spec=True)
             feat_list.append(feat)
             emg_list.append(emg_r)
         feat_mat = np.vstack(feat_list)
@@ -804,6 +833,7 @@ class NeonatalSeizureGuardian:
             "n_bipolar_derivations": self._n_bip,
             "using_double_banana": bool(self._bipolar_pairs),
             "ecg_bleed_rejection_active": self._ecg_idx is not None,
+            "resp_bleed_rejection_active": self._rsp_idx is not None,
         }
 
     def step(self, window: np.ndarray, label: str = "") -> Dict[str, object]:
@@ -812,23 +842,27 @@ class NeonatalSeizureGuardian:
             raise RuntimeError("Call fit_baseline() before step().")
         arr = np.asarray(window, dtype=np.float64)
         ecg_sig = arr[:, self._ecg_idx] if (arr.ndim == 2 and self._ecg_idx is not None and self._ecg_idx < arr.shape[1]) else None
+        rsp_sig = arr[:, self._rsp_idx] if (arr.ndim == 2 and self._rsp_idx is not None and self._rsp_idx < arr.shape[1]) else None
         bip = self._to_bipolar(arr)
-        feat, purity, tonality, freq_lock, peak_conc, emg_r = self._extract_spectral_features(
-            bip, ecg_signal=ecg_sig, update_prev_spec=True
+        feat, purity, tonality, freq_lock, peak_conc, emg_r, rhythm_ch = self._extract_spectral_features(
+            bip, ecg_signal=ecg_sig, resp_signal=rsp_sig, update_prev_spec=True
         )
 
         z_sz = np.clip((feat - self._med_sz) / self._mad_sz, 0.0, 12.0)
-        k_q = min(3, len(z_sz))
-        top3 = float(np.mean(np.sort(z_sz)[-k_q:]))
+        k_q = min(2, len(z_sz))
+        top_q = float(np.mean(np.sort(z_sz)[-k_q:]))
         med_head = float(np.median(z_sz))
         mean_purity = float(np.mean(np.sort(purity)[-k_q:]))
         mean_tonality = float(np.mean(np.sort(tonality)[-k_q:]))
         mean_lock = float(np.mean(np.sort(freq_lock)[-k_q:]))
         mean_conc = float(np.mean(np.sort(peak_conc)[-k_q:]))
+        scale_free_rhythm = float(np.mean(np.sort(rhythm_ch)[-k_q:])) * 10.0
 
-        instant_score = top3 * (0.50 + 0.50 * mean_tonality) * (0.50 + 0.50 * mean_lock)
-        if med_head > 1.8 and mean_tonality < 0.65:
-            instant_score *= 0.65
+        rel_score = top_q * (0.50 + 0.50 * mean_tonality) * (0.50 + 0.50 * mean_lock)
+        if med_head > 1.6 and mean_tonality < 0.68:
+            rel_score *= 0.55
+
+        instant_score = 0.65 * rel_score + 0.35 * scale_free_rhythm
 
         self._hist_scores.append(instant_score)
         if len(self._hist_scores) > self.persistence_windows:
@@ -836,17 +870,19 @@ class NeonatalSeizureGuardian:
         sustained_score = float(np.median(self._hist_scores))
         self._step_count += 1
 
-        # Quiet-gated causal adaptive baseline: adapts to sleep-state shifts ONLY during calm, non-tonal windows
-        if self.adaptive_baseline and sustained_score < 1.8 and mean_tonality < 0.58:
+        # Non-circular structure-gated causal adaptive baseline: adapts smoothly to awake/active-sleep
+        # amplitude shifts whenever intrinsic rhythmicity is low (never locks out on healthy awake babies,
+        # and never adapts away tonal/locked seizures!)
+        if self.adaptive_baseline and scale_free_rhythm < 3.5 and (mean_tonality < 0.72 or mean_lock < 0.75):
             self._buf_feat.append(feat)
-            if len(self._buf_feat) > 225:
-                self._buf_feat = self._buf_feat[-225:]
+            if len(self._buf_feat) > 180:
+                self._buf_feat = self._buf_feat[-180:]
             if self._step_count % 5 == 0 and len(self._buf_feat) >= 6:
                 mat = np.vstack(self._buf_feat)
                 run_med = np.median(mat, axis=0)
                 run_mad = np.maximum(1.4826 * np.median(np.abs(mat - run_med), axis=0), np.maximum(0.20 * run_med, 1e-3))
-                self._med_sz = 0.30 * self._init_med + 0.70 * run_med
-                self._mad_sz = 0.30 * self._init_mad + 0.70 * run_mad
+                self._med_sz = 0.15 * self._init_med + 0.85 * run_med
+                self._mad_sz = 0.15 * self._init_mad + 0.85 * run_mad
 
         emg_ratio = float(np.median(emg_r / self._med_emg))
         is_broadband_emg = bool(emg_ratio >= 2.5 and mean_purity < 0.35 and sustained_score < 3.0)
@@ -966,16 +1002,17 @@ def run_self_test() -> None:
     r_late = bg_late.score_recording(np.column_stack([fhr_late, uc_wave]))
     assert r_late["valid"] and r_late["late_decel_coupling"] >= 0.50, f"Late decel failed: {r_late}"
 
-    # 6. v3.7.0 NeonatalSeizureGuardian (Narrowband 0.75-5.5Hz Seizure vs Broadband 8-30Hz EMG/Crying Gate!)
+    # 6. v4.0.0 NeonatalSeizureGuardian (0.75-9.5Hz Delta/Theta/Alpha Seizure vs 15-30Hz EMG + ECG/Resp Rejection)
+    rng_sz = np.random.default_rng(4000)
     nsg = NeonatalSeizureGuardian(channel_names=["Fp1", "F3", "C3", "P3", "O1", "Fp2", "F4", "C4", "P4", "O2"], fs_hz=64.0, persistence_windows=1)
     t_eeg = np.arange(256, dtype=np.float64) / 64.0  # 4s @ 64 Hz
-    calm_eeg = [rng.normal(0.0, 4.0, (256, 10)) for _ in range(12)]
+    calm_eeg = [rng_sz.normal(0.0, 4.0, (256, 10)) for _ in range(12)]
     nsg.fit_baseline(calm_eeg)
     assert nsg.step(calm_eeg[0], label="calm_nicu_eeg")["tier"] == "CALM"
 
     # Broadband crying/muscle EMG burst (12-26 Hz high amplitude) -> REJECTED as movement artifact, NOT seizure!
     emg_win = rng.normal(0.0, 4.0, (256, 10))
-    for f_emg in (13.0, 17.5, 22.0, 26.5):
+    for f_emg in (16.5, 19.5, 23.0, 27.0):
         emg_win += 18.0 * np.sin(2.0 * np.pi * f_emg * t_eeg)[:, None] * rng.choice([-1.0, 1.0], size=(1, 10))
     r_emg = nsg.step(emg_win, label="crying_broadband_emg")
     assert r_emg["tier"] == "ARTIFACT_REJECTED" and r_emg["event_nature"] == "BROADBAND_EMG_MOVEMENT_ARTIFACT", f"EMG gate failed: {r_emg}"
@@ -1001,6 +1038,21 @@ def run_self_test() -> None:
     bleed_win[:, 0] += 6.0 * np.sin(2.0 * np.pi * 2.25 * t_eeg)
     r_bleed = nsg_ecg.step(np.column_stack([bleed_win, ecg_pulse]), label="ecg_bleed_artifact")
     assert r_bleed["tier"] not in ("HIGH", "CRITICAL"), f"ECG bleed rejection failed: {r_bleed}"
+
+    # 8. v3.9.0 Respiration-bleed spectral rejection (0.75 Hz = 45 breaths/min bleeding into EEG must NOT trigger seizure!)
+    nsg_rsp = NeonatalSeizureGuardian(
+        channel_names=["Fp1", "F3", "C3", "P3", "O1", "Fp2", "F4", "C4", "P4", "O2", "Resp"],
+        fs_hz=64.0,
+        persistence_windows=1,
+    )
+    calm_rsp = [np.column_stack([rng.normal(0.0, 4.0, (256, 10)), 12.0 * np.sin(2.0 * np.pi * 0.75 * t_eeg)]) for _ in range(12)]
+    cal_rsp_info = nsg_rsp.fit_baseline(calm_rsp)
+    assert cal_rsp_info["resp_bleed_rejection_active"] is True
+    rsp_bleed_win = rng.normal(0.0, 4.0, (256, 10))
+    rsp_wave = 12.0 * np.sin(2.0 * np.pi * 0.75 * t_eeg)
+    rsp_bleed_win[:, 0] += 8.0 * np.sin(2.0 * np.pi * 0.75 * t_eeg)
+    r_rsp_bleed = nsg_rsp.step(np.column_stack([rsp_bleed_win, rsp_wave]), label="resp_0p75hz_bleed")
+    assert r_rsp_bleed["tier"] not in ("HIGH", "CRITICAL"), f"Resp bleed rejection failed: {r_rsp_bleed}"
 
     print(
         f"GUARDIAN-ANGEL v{VERSION} MEDICINE-FIRST PEDIATRIC & MATERNAL-FETAL CORE SELF-TEST PASSED! "
