@@ -1,0 +1,53 @@
+{
+  "version": "2.7.0",
+  "elapsed_sec": 63.19,
+  "test_1_army_43_soak": {
+    "n_divisions": 43,
+    "total_channels": 242,
+    "n_sergeants": 11,
+    "n_colonels": 24,
+    "total_steps": 200,
+    "total_division_windows": 8600,
+    "fleet_prior_100pct_infault_caught": "43/43",
+    "phase_stats": {
+      "calm_drift_high": 0,
+      "calm_drift_total": 40,
+      "sabotage_sensor_alert": 30,
+      "sabotage_exact_3": 30,
+      "sabotage_total": 30,
+      "recovery_calm": 11,
+      "recovery_total": 40,
+      "cascade_high": 50,
+      "cascade_all4": 50,
+      "cascade_total": 50,
+      "stealth_high": 40,
+      "stealth_total": 40
+    },
+    "median_step_ms": 168.16,
+    "p95_step_ms": 171.37
+  },
+  "test_2_real_skab_v27": {
+    "n_skab_fault_files": 34,
+    "anomaly_free_9400s_high_pct": {
+      "ema_0.00": 79.93,
+      "ema_0.03": 11.27,
+      "ema_0.08": 0.0
+    },
+    "live_fleet_prior_100pct_infault_catch": "34/34",
+    "real_skab_10pct_nan_clean_interp": "34/34",
+    "real_skab_35pct_nan_dropout_flagged": "34/34"
+  },
+  "test_3_vector_fleet_10k_100step": {
+    "n_streams": 10000,
+    "total_channels": 60000,
+    "n_steps": 100,
+    "total_stream_windows": 1000000,
+    "median_ms_per_step": 104.68,
+    "p95_ms_per_step": 110.53,
+    "sustained_hz": 9.55,
+    "all_finite": true,
+    "detected_real": 20,
+    "detected_flip": 10,
+    "detected_flat": 10
+  }
+}
