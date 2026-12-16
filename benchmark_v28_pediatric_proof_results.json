@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "disclaimer": "RESEARCH PROTOTYPE ONLY \u2014 NOT A CLINICAL OR FDA-CLEARED DEVICE.",
   "ctu_uhb_real_births": {
     "recordings_found": 552,
@@ -7,8 +7,8 @@
     "valid_scored": 540,
     "dropped_probe_loss": 8,
     "total_raw_samples": 9753177,
-    "elapsed_sec": 9.06,
-    "ms_per_birth": 16.42,
+    "elapsed_sec": 10.07,
+    "ms_per_birth": 18.24,
     "severe_acidemia_n": 42,
     "clinical_acidemia_n": 101,
     "low_apgar5_n": 46,
@@ -42,8 +42,8 @@
     "patients_found": 53,
     "patients_scored": 53,
     "load_errors": 0,
-    "elapsed_sec": 1.84,
-    "ms_per_patient": 34.68,
+    "elapsed_sec": 2.01,
+    "ms_per_patient": 37.86,
     "hypoxic_patients_SpO2_le_92": 10,
     "already_hypoxic_at_minute_0": 9,
     "already_hypoxic_caught_by_ICUHypoxiaGuardian": 9,
@@ -56,7 +56,7 @@
   },
   "nifeadb_1000hz_fetal_ecg": {
     "recordings_loaded": 3,
-    "elapsed_sec": 0.029,
+    "elapsed_sec": 0.027,
     "samples": [
       {
         "file": "ARR_01.hea",

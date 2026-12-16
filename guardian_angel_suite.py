@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.8.1"
-ENGINE_VERSION = "2.8.0-final"
+VERSION = "2.9.0"
+ENGINE_VERSION = "2.9.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {

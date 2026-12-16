@@ -118,8 +118,8 @@ def eval_ctu_uhb(ctu_dir: Path) -> Dict[str, object]:
 
     # Live tier operating points (ELEVATED+ and HIGH)
     tier_arr = np.asarray(tiers)
-    elev_plus = np.isin(tier_arr, ["ELEVATED", "HIGH"])
-    high_only = tier_arr == "HIGH"
+    elev_plus = np.isin(tier_arr, ["ELEVATED", "HIGH", "CRITICAL"])
+    high_only = np.isin(tier_arr, ["HIGH", "CRITICAL"])
 
     def op_stats(mask: np.ndarray, y: np.ndarray) -> Dict[str, float]:
         tp = int(np.sum(mask & (y == 1)))
@@ -205,13 +205,13 @@ def eval_bidmc(bidmc_dir: Path) -> Dict[str, object]:
 
             max_b = max(burdens) if burdens else 0.0
             max_burdens.append(max_b)
-            ever_high.append("HIGH" in patient_tiers)
-            ever_elev_plus.append(any(t in ("ELEVATED", "HIGH") for t in patient_tiers))
+            ever_high.append(any(t in ("HIGH", "CRITICAL") for t in patient_tiers))
+            ever_elev_plus.append(any(t in ("ELEVATED", "HIGH", "CRITICAL") for t in patient_tiers))
             y_hypoxia.append(is_hypoxic)
 
             if is_hypoxic and cal_info["already_hypoxic_at_startup"]:
                 already_hypoxic_at_t0 += 1
-                if any(t in ("ELEVATED", "HIGH") for t in patient_tiers):
+                if any(t in ("ELEVATED", "HIGH", "CRITICAL") for t in patient_tiers):
                     already_hypoxic_caught_immediately += 1
         except Exception:
             load_errors += 1
@@ -272,7 +272,7 @@ def main() -> None:
     args = ap.parse_args()
 
     out = {
-        "version": "2.8.0",
+        "version": "2.9.0",
         "disclaimer": "RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR FDA-CLEARED DEVICE.",
         "ctu_uhb_real_births": eval_ctu_uhb(Path(args.ctu_dir)),
         "bidmc_real_icu": eval_bidmc(Path(args.bidmc_dir)),
