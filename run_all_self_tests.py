@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel v3.5.0 Research Suite.
+Unified Self-Test Runner for the Guardian-Angel v3.6.0 Research Suite.
   - Default (`--self-test-all`): Runs all 15/15 100% standalone pure-NumPy core tests
     (zero external repos required), plus any optional Astrarium v2.3 / Watchmaker v9.2
     tests if those sibling repos are present.
@@ -63,7 +63,7 @@ def _has_astrarium_v2() -> bool:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel v3.5.0 Suite Self-Test Runner")
+    ap = argparse.ArgumentParser(description="Guardian-Angel v3.6.0 Suite Self-Test Runner")
     ap.add_argument("--full", action="store_true", help="Include optional Astrarium/Watchmaker groupings if installed")
     args = ap.parse_args()
 
@@ -104,7 +104,7 @@ def main():
             "skipped optional engine tests (Guardian-Angel standalone core is 100% self-contained).",
             flush=True,
         )
-    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.5.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
+    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.6.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.3"
+VERSION = "3.6.0"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -50,6 +50,15 @@ AGE_PHYSIOLOGY_NORMS: Dict[str, Tuple[float, float, float, float, float]] = {
     "toddler":          (70.0, 155.0, 200.0, 40.0, 14.0),
     "child":            (60.0, 140.0, 180.0, 32.0, 10.0),
     "adolescent_adult": (45.0, 120.0, 160.0, 28.0,  8.0),
+}
+
+# Age-adjusted bradycardia warning floor (e.g., NICU preterm/newborn clinical bradycardia < 100 bpm)
+AGE_HR_WARN_LOW: Dict[str, float] = {
+    "newborn":          100.0,
+    "infant":            95.0,
+    "toddler":           80.0,
+    "child":             70.0,
+    "adolescent_adult":  55.0,
 }
 
 
@@ -70,6 +79,7 @@ class BirthGuardian:
         self._consec_high = 0
         self._consec_zero = 0
         self._last_valid_fhr = 140.0
+        self._early_baseline_fhr: Optional[float] = None
 
     @staticmethod
     def _clean_fhr(fhr: np.ndarray) -> np.ndarray:
@@ -100,6 +110,7 @@ class BirthGuardian:
         self._consec_high = 0
         self._consec_zero = 0
         med_fhr = float(np.median(self._running_fhr)) if self._running_fhr else 140.0
+        self._early_baseline_fhr = med_fhr if self._running_fhr else None
         return {"calibrated": True, "early_median_fhr_bpm": round(med_fhr, 1)}
 
     def step(self, window: np.ndarray, label: str = "") -> Dict[str, object]:
@@ -226,7 +237,57 @@ class BirthGuardian:
         tachy_frac = float(np.mean(use_v > 160.0))
         extreme_tachy_frac = float(np.mean(valid >= 200.0))
         severe_brady_frac = float(np.mean(valid < 80.0))
-        score = float((deep_decel / 5.0) + (rel_decel / 5.0) + 2.0 * tachy_frac)
+
+        # Strictly causal Early-to-Late Baseline Drift (catches silent >15 bpm tachycardia/bradycardia shift)
+        early_end = min(n // 2, int(900 * self.fs_hz))
+        early_fhr = self._clean_fhr(X[:early_end, 0]) if early_end > int(120 * self.fs_hz) else np.array([], dtype=np.float64)
+        early_v = early_fhr[np.isfinite(early_fhr)]
+        baseline_drift_bpm = float(b_fhr - float(np.median(early_v))) if early_v.size >= int(120 * self.fs_hz) else 0.0
+        drift_burden = max(0.0, abs(baseline_drift_bpm) - 15.0) / 15.0
+
+        # Strictly causal UC -> FHR Delayed Late-Deceleration Lag Coupling (12s..48s lag: UC peak -> FHR drop)
+        late_decel_coupling = 0.0
+        if seg.shape[1] >= 2:
+            step_ds = max(1, int(round(2.0 * self.fs_hz)))  # ~0.5 Hz
+            f_ds = fhr_clean[::step_ds]
+            u_ds = np.asarray(seg[::step_ds, 1], dtype=np.float64)
+            ok = np.isfinite(f_ds) & np.isfinite(u_ds)
+            if int(np.sum(ok)) >= 60:
+                idx_ds = np.arange(len(f_ds))
+                fi = np.interp(idx_ds, idx_ds[ok], f_ds[ok])
+                ui = np.interp(idx_ds, idx_ds[ok], u_ds[ok])
+                fi -= float(np.mean(fi))
+                ui -= float(np.mean(ui))
+                fsd = float(np.std(fi))
+                usd = float(np.std(ui))
+                if fsd > 1e-3 and usd > 1e-3:
+                    corrs = [
+                        float(np.mean(ui[:-lg] * fi[lg:]) / (fsd * usd))
+                        for lg in range(6, 25, 2)
+                        if len(fi) > lg + 20
+                    ]
+                    if corrs:
+                        late_decel_coupling = max(0.0, -min(corrs))
+
+        # Rolling 5-minute acute severe-bradycardia guard (prevents 30-min averaging from diluting acute crashes!)
+        w5 = int(300 * self.fs_hz)
+        st1 = max(1, int(60 * self.fs_hz))
+        max_5m_brady80 = 0.0
+        for i5 in range(0, max(1, len(fhr_clean) - w5 + 1), st1):
+            cv5 = fhr_clean[i5 : i5 + w5]
+            cv5 = cv5[np.isfinite(cv5)]
+            if cv5.size >= int(90 * self.fs_hz):
+                b80 = float(np.mean(cv5 < 80.0))
+                if b80 > max_5m_brady80:
+                    max_5m_brady80 = b80
+
+        score = float(
+            (deep_decel / 5.0)
+            + (rel_decel / 5.0)
+            + 2.0 * tachy_frac
+            + 0.6 * drift_burden
+            + 1.0 * late_decel_coupling
+        )
 
         # Separate post-delivery belt removal (sudden cliff to 0 from normal FHR) from true terminal bradycardia -> 0 arrest!
         end_n = min(len(fhr_clean), int(120 * self.fs_hz))
@@ -235,7 +296,12 @@ class BirthGuardian:
         pre_end_v = pre_end[np.isfinite(pre_end)]
         preceded_by_brady = (pre_end_v.size > 0 and float(np.median(pre_end_v[-int(60 * self.fs_hz):])) < 110.0)
         terminal_signal_loss = bool(end_loss_frac >= 0.75)
-        if severe_brady_frac >= 0.15 or extreme_tachy_frac >= 0.15 or (terminal_signal_loss and preceded_by_brady):
+        if (
+            severe_brady_frac >= 0.15
+            or max_5m_brady80 >= 0.25
+            or extreme_tachy_frac >= 0.15
+            or (terminal_signal_loss and preceded_by_brady)
+        ):
             tier = "CRITICAL"
         elif score >= 2.50:
             tier = "HIGH"
@@ -257,6 +323,9 @@ class BirthGuardian:
             "tachy_above_160_frac": round(tachy_frac, 4),
             "extreme_tachy_ge_200_frac": round(extreme_tachy_frac, 4),
             "severe_brady_lt_80_frac": round(severe_brady_frac, 4),
+            "max_5m_severe_brady_frac": round(max_5m_brady80, 4),
+            "baseline_drift_bpm": round(baseline_drift_bpm, 1),
+            "late_decel_coupling": round(late_decel_coupling, 4),
             "median_fhr_bpm": round(b_fhr, 1),
             "probe_loss_frac": round(float(np.mean(~np.isfinite(fhr_clean))), 4),
         }
@@ -437,6 +506,7 @@ class ICUHypoxiaGuardian:
         self.hr_crit_low, self.hr_warn_high, self.hr_crit_high, self.resp_warn_high, self.resp_crit_low = (
             AGE_PHYSIOLOGY_NORMS[self.age_group]
         )
+        self.hr_warn_low = AGE_HR_WARN_LOW[self.age_group]
         self.integrity = SignalIntegrityMonitor(channel_names=self.channel_names, ema_alpha=0.0)
         self._calibrated = False
 
@@ -483,6 +553,8 @@ class ICUHypoxiaGuardian:
                     hr_flag = ("CRITICAL", "CRITICAL_EXTREME_TACHYCARDIA")
                 elif float(np.mean((hr_fin > 5.0) & (hr_fin <= self.hr_crit_low))) >= 0.25 or _consec((hr_fin > 5.0) & (hr_fin <= self.hr_crit_low)) >= req:
                     hr_flag = ("CRITICAL", "CRITICAL_SEVERE_BRADYCARDIA")
+                elif float(np.mean((hr_fin > self.hr_crit_low) & (hr_fin <= self.hr_warn_low))) >= 0.25 or _consec((hr_fin > self.hr_crit_low) & (hr_fin <= self.hr_warn_low)) >= req:
+                    hr_flag = ("HIGH", "BRADYCARDIA_WARNING")
 
         spo2 = arr[:, self.spo2_idx]
         valid_spo2 = spo2[np.isfinite(spo2) & (spo2 >= 10.0)]
@@ -490,6 +562,8 @@ class ICUHypoxiaGuardian:
         hypoxic_burden = float(np.mean(np.maximum(0.0, self.normoxic_floor - valid_spo2))) if valid_spo2.size else 0.0
 
         resp_high = False
+        periodic_breathing_cv = 0.0
+        periodic_breathing_warn = False
         resp_flag: Optional[Tuple[str, str]] = None
         if self.resp_idx is not None and self.resp_idx < arr.shape[1]:
             rr = arr[:, self.resp_idx]
@@ -499,8 +573,16 @@ class ICUHypoxiaGuardian:
                     resp_flag = ("CRITICAL", "CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT")
                 elif float(np.median(rr_fin)) <= self.resp_crit_low:
                     resp_flag = ("CRITICAL", "CRITICAL_SEVERE_RESP_DEPRESSION")
-                elif float(np.median(rr_fin)) >= self.resp_warn_high:
-                    resp_high = True
+                else:
+                    if float(np.median(rr_fin)) >= self.resp_warn_high:
+                        resp_high = True
+                    # Preterm/Infant Periodic-Breathing Pre-Apnea Warning (oscillating apnea/hyperpnea cycles)
+                    if self.age_group in ("newborn", "infant") and rr_fin.size >= 16:
+                        rr_mean = float(np.mean(rr_fin))
+                        if rr_mean > 1.0:
+                            periodic_breathing_cv = float(np.std(rr_fin) / rr_mean)
+                            if periodic_breathing_cv >= 0.45 and float(np.min(rr_fin)) <= (self.resp_crit_low + 2.0):
+                                periodic_breathing_warn = True
 
         if hr_flag is not None:
             tier, nature = hr_flag
@@ -518,6 +600,9 @@ class ICUHypoxiaGuardian:
         elif min_spo2 <= 93.0 or hypoxic_burden >= 1.5 or (resp_high and np.isfinite(hr_max) and hr_max >= self.hr_warn_high):
             tier = "ELEVATED"
             nature = "HYPOXIC_OR_COMPENSATION_DRIFT"
+        elif periodic_breathing_warn:
+            tier = "ELEVATED"
+            nature = "PERIODIC_BREATHING_PRE_APNEA_WARNING"
         elif int_res["event_nature"] in ("SIGNAL_DROPOUT_NAN", "FLATLINE_LEAD_OFF", "PURE_POLARITY_FLIP"):
             tier = "SENSOR_ALERT"
             nature = str(int_res["event_nature"])
@@ -538,6 +623,7 @@ class ICUHypoxiaGuardian:
             "min_hr_bpm": round(hr_min, 1) if np.isfinite(hr_min) else float("nan"),
             "max_hr_bpm": round(hr_max, 1) if np.isfinite(hr_max) else float("nan"),
             "wire_unified_z": round(float(int_res["unified_z"]), 3),
+            "periodic_breathing_cv": round(periodic_breathing_cv, 3),
             "wire_event_nature": str(int_res["event_nature"]),
         }
 
@@ -606,6 +692,24 @@ def run_self_test() -> None:
     assert ig.step(np.column_stack([np.zeros(32), np.full(32, 20.0), np.full(32, 97.0)]))["event_nature"] == "CRITICAL_ZERO_BPM_CHECK_PATIENT"
     assert ig.step(np.column_stack([np.full(32, 125.0), np.zeros(32), np.full(32, 96.0)]))["event_nature"] == "CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT"
     assert ig.step(np.column_stack([np.full(32, 130.0), np.full(32, 32.0), np.full(32, 88.0)]))["tier"] == "HIGH"
+
+    # 4. v3.6.0 Preterm/Newborn Bradycardia (<100 bpm) & Periodic-Breathing Pre-Apnea Guard
+    ig_nb = ICUHypoxiaGuardian(channel_names=["HR", "RESP", "SpO2"], age_group="newborn")
+    calm_nb = [np.column_stack([145.0 + rng.normal(0, 3.0, 32), 45.0 + rng.normal(0, 3.0, 32), np.full(32, 97.0)]) for _ in range(4)]
+    ig_nb.fit_baseline(calm_nb)
+    r_nb_brady = ig_nb.step(np.column_stack([np.full(32, 92.0), np.full(32, 42.0), np.full(32, 97.0)]))
+    assert r_nb_brady["tier"] == "HIGH" and r_nb_brady["event_nature"] == "BRADYCARDIA_WARNING", f"NB brady failed: {r_nb_brady}"
+    rr_pb = np.array([14.0] * 10 + [68.0] * 10 + [15.0] * 6 + [66.0] * 6, dtype=np.float64)
+    r_nb_pb = ig_nb.step(np.column_stack([np.full(32, 142.0), rr_pb, np.full(32, 97.0)]))
+    assert r_nb_pb["tier"] == "ELEVATED" and r_nb_pb["event_nature"] == "PERIODIC_BREATHING_PRE_APNEA_WARNING", f"NB PB failed: {r_nb_pb}"
+
+    # 5. v3.6.0 BirthGuardian UC-FHR Late-Deceleration Coupling & Early-to-Late Baseline Drift
+    t_ctg = np.arange(7200, dtype=np.float64) / 4.0  # 30 min @ 4 Hz
+    uc_wave = 30.0 + 25.0 * np.sin(2.0 * np.pi * t_ctg / 180.0)
+    fhr_late = 140.0 - 15.0 * np.sin(2.0 * np.pi * (t_ctg - 30.0) / 180.0)  # 30s delayed late decels!
+    bg_late = BirthGuardian(fs_hz=4.0)
+    r_late = bg_late.score_recording(np.column_stack([fhr_late, uc_wave]))
+    assert r_late["valid"] and r_late["late_decel_coupling"] >= 0.50, f"Late decel failed: {r_late}"
 
     print(
         f"GUARDIAN-ANGEL v{VERSION} MEDICINE-FIRST PEDIATRIC & MATERNAL-FETAL CORE SELF-TEST PASSED! "

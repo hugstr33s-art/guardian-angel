@@ -48,7 +48,7 @@ from guardian_angel_domain_bus import (
 )
 from guardian_angel_vector_fleet import DEFAULT_FAST_LAGS
 
-VERSION = "3.5.0"
+VERSION = "3.6.0"
 
 
 def _gen_batch_f32(n_units: int, n_rows: int, n_ch: int, rng: np.random.Generator) -> np.ndarray:
@@ -647,6 +647,25 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             "migrated": bool(self.dom_migrated[unit_idx]),
         }
 
+    def get_unit_status(self, unit_idx: int) -> Dict[str, object]:
+        """Return exact per-unit bedside telemetry for a single Angel (zero-cost live localization)."""
+        assert self.last_unified_z is not None
+        return {
+            "unit_idx": int(unit_idx),
+            "key": self.specs[unit_idx].key,
+            "theater": self.theater_names[int(self.unit_theater[unit_idx])],
+            "unified_z": float(self.last_unified_z[unit_idx]),
+            "rms_z": float(self.last_rms_z[unit_idx]),
+            "even_z": float(self.last_even_z[unit_idx]),
+            "level_z": float(self.last_level_z[unit_idx]),
+            "slow_drift_z": float(self.slow_drift_z[unit_idx]),
+            "critical_slowing_z": float(self.last_slowing_z[unit_idx]),
+            "var_collapse_score": float(self.last_var_collapse[unit_idx]),
+            "is_real_crisis": bool(self.last_is_real[unit_idx]),
+            "is_hard_breach": bool(self.last_is_hard[unit_idx]),
+            "dominant": self.get_unit_dominant_readout(unit_idx),
+        }
+
     def fit_baseline(self, calm_batch: np.ndarray) -> Dict[str, object]:
         """Calibrate all 4 gears (Dual-Layer + Exact Directed 5-Lag Ring + Calm Margin Floor + Slow-Drift Macro)."""
         aud = super().fit_baseline(calm_batch)
@@ -717,10 +736,22 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             max_calm_switch_m = np.max(np.where(switched, calm_margs, np.float32(0.0)), axis=0)
             self.dom_margin_floor[s:e] = np.maximum(np.float32(0.10), np.float32(1.5) * max_calm_switch_m)
 
-        # Gear 2: 16:1 Slow-Drift Macro EMA state
+        # Gear 2: 16:1 Calm-Calibrated Directional Slow-Drift Macro EMA state
         self.macro_mean_ema = np.zeros((N, C), dtype=np.float32)
         self.macro_logstd_ema = np.zeros((N, C), dtype=np.float32)
         self.slow_drift_z = np.zeros(N, dtype=np.float32)
+        # Calm window-to-window drift scale (prevents normal episodic activity like labor contractions from saturating Gear 2!)
+        self.base_slow_scale = np.maximum(np.float32(1.0), np.float32(1.0) + np.float32(0.5) * self.base_lvl_med)
+
+        # Per-unit live bedside localization & Pre-Threshold Critical Slowing Down (lag-16 autocorrelation rise)
+        self.last_unified_z = np.zeros(N, dtype=np.float32)
+        self.last_rms_z = np.zeros(N, dtype=np.float32)
+        self.last_even_z = np.zeros(N, dtype=np.float32)
+        self.last_level_z = np.zeros(N, dtype=np.float32)
+        self.last_slowing_z = np.zeros(N, dtype=np.float32)
+        self.last_var_collapse = np.zeros(N, dtype=np.float32)
+        self.last_is_real = np.zeros(N, dtype=bool)
+        self.last_is_hard = np.zeros(N, dtype=bool)
         return aud
 
     def step_sample(self, x_new: np.ndarray, label: str = "") -> Dict[str, object]:
@@ -763,6 +794,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
         total_flats = 0
         total_slow = 0
         total_dom_migrations = 0
+        total_slowing = 0
         total_flip_evals = 0
         global_max_z = 0.0
 
@@ -876,15 +908,26 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             rms_z = np.maximum(np.float32(0.0), (rms_repeat - self.base_rms_med[s:e]) / self.base_rms_mad[s:e])
             even_z = np.maximum(np.float32(0.0), (even_rms - self.base_even_med[s:e]) / self.base_even_mad[s:e])
 
-            # --- GEAR 2: 16:1 Slow-Drift Macro Gear ---
+            # --- GEAR 1d: Pre-Threshold Critical Slowing Down (Rising longest-lag auto_even BEFORE crisis!) ---
+            ac_rise = np.max(auto_even[:, -1, :] - self.ref_auto[s:e, -1, :], axis=1)
+            slowing_z = np.where(has_flat, np.float32(0.0), np.maximum(np.float32(0.0), (ac_rise - np.float32(0.18)) * np.float32(8.0)))
+            self.last_slowing_z[s:e] = slowing_z
+            total_slowing += int(np.sum(slowing_z >= 2.0))
+
+            # --- GEAR 2: 16:1 Calm-Calibrated Directional Slow-Drift Macro Gear ---
             if run_macro:
                 alpha = np.float32(0.35)
                 self.macro_mean_ema[s:e] = (np.float32(1.0) - alpha) * self.macro_mean_ema[s:e] + alpha * shift_mean
                 cur_logstd = np.log(np.maximum(win_std, np.float32(1e-6)) * inv_rs)
                 self.macro_logstd_ema[s:e] = (np.float32(1.0) - alpha) * self.macro_logstd_ema[s:e] + alpha * cur_logstd
                 slow_m = np.max(np.abs(self.macro_mean_ema[s:e]) * inv_rs, axis=1) * np.float32(2.8)
-                slow_s = np.max(np.abs(self.macro_logstd_ema[s:e]), axis=1) * np.float32(3.2)
-                self.slow_drift_z[s:e] = np.where(has_flat, np.float32(0.0), np.minimum(np.maximum(slow_m, slow_s), np.float32(12.0)))
+                # Directional: variability COLLAPSE (-logstd) is lethal (3.2x); benign activity surge (+logstd) is 0.8x
+                var_collapse = np.max(np.maximum(np.float32(0.0), -self.macro_logstd_ema[s:e]), axis=1)
+                var_surge = np.max(np.maximum(np.float32(0.0), self.macro_logstd_ema[s:e]), axis=1)
+                self.last_var_collapse[s:e] = var_collapse
+                slow_s = np.maximum(var_collapse * np.float32(3.2), var_surge * np.float32(0.8))
+                raw_slow = np.maximum(slow_m, slow_s) / self.base_slow_scale[s:e]
+                self.slow_drift_z[s:e] = np.where(has_flat, np.float32(0.0), np.minimum(raw_slow, np.float32(12.0)))
 
             slow_z = self.slow_drift_z[s:e]
 
@@ -934,7 +977,15 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             if np.any(is_real):
                 col_real_cnt += np.bincount(fidx, weights=is_real.astype(np.int64), minlength=n_total_cols).astype(np.int64)
 
-            sub_stress_z = np.maximum(unified_z, slow_z)
+            # Store per-unit live bedside telemetry for instant bed-level localization
+            self.last_unified_z[s:e] = unified_z
+            self.last_rms_z[s:e] = rms_z
+            self.last_even_z[s:e] = even_z
+            self.last_level_z[s:e] = level_z
+            self.last_is_real[s:e] = is_real
+            self.last_is_hard[s:e] = is_hard
+
+            sub_stress_z = np.maximum(np.maximum(unified_z, slow_z), slowing_z)
             is_sub = (~is_real) & (~is_pure_flip) & (~has_flat) & ((sub_stress_z >= self.cohort_sub_z) | migrated)
             if np.any(is_sub):
                 col_sub_cnt += np.bincount(fidx, weights=is_sub.astype(np.int64), minlength=n_total_cols).astype(np.int64)
@@ -1010,6 +1061,7 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
             "pure_flip_count": total_flips,
             "flat_count": total_flats,
             "dom_migration_count": total_dom_migrations,
+            "critical_slowing_count": total_slowing,
             "gear3_flip_evals": total_flip_evals,
             "gear3_load_pct": round(100.0 * total_flip_evals / max(1, N), 3),
             "max_unified_z": round(global_max_z, 3),
@@ -1267,6 +1319,8 @@ def run_self_test() -> None:
         s_vec[slow_unit, 0] = np.float32(0.0)
         rg_hb = gear.step_sample(s_vec, label="GEAR1_HARD_BREACH")
     assert rg_hb["supreme_tier"] == "CRITICAL" and rg_hb["hard_breach_count"] == 1
+    st_slow = gear.get_unit_status(slow_unit)
+    assert st_slow["is_hard_breach"] and st_slow["is_real_crisis"] and st_slow["unified_z"] >= 12.0
 
     # 6. Multi-Core 24,000-Angel (143,360 ch) Zero-Blindspot Exact O(1) Directed verification!
     n_cores = os.cpu_count() or 1
