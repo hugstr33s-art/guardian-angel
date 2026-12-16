@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.4.0 Unified Suite Launcher — The Guardian-Angel Army + 1 Horolog General.
+Guardian-Angel v2.5.0 Unified Suite Launcher — The Guardian-Angel Army + 1 Horolog General.
 Covers 25 Divisions (17 Medical Specialties + 8 Universal Physical Sensor Divisions + Any-CSV),
 100% standalone (pure NumPy) with optional 1-to-1 public Horolog-312 ("The General") handoff.
 
@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.4.0"
-ENGINE_VERSION = "2.4.0-final"
+VERSION = "2.5.0"
+ENGINE_VERSION = "2.5.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -36,7 +36,7 @@ MONITORS = {
     "trauma-watch":     ("Trauma-Watch: ER / Pre-Hospital Hemorrhagic Shock (HR/SBP/PPG-PI)",       ["guardian_angel_medical_specialties.py", "--specialty", "trauma-watch"]),
     "onco-cardio":      ("Onco-Cardio Watch: Cardiotoxicity & Infusion Reactions (ECG/PPG/Temp)",   ["guardian_angel_medical_specialties.py", "--specialty", "onco-cardio"]),
     "metabolic-watch":  ("Metabolic-Watch: Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA)", ["guardian_angel_medical_specialties.py", "--specialty", "metabolic-watch"]),
-    # 8 Universal Physical Sensor Divisions + Zero-Config Any-Sensor (v2.4.0)
+    # 8 Universal Physical Sensor Divisions + Zero-Config Any-Sensor (v2.5.0)
     "industrial-watch": ("Industrial-Watch: Pumps, Turbines, Bearings & Machinery (SKAB-ready)",    ["guardian_angel_sensor_domains.py", "--division", "industrial-watch"]),
     "grid-watch":       ("Grid-Watch: Power Grids, Substations & Inverters (3-phase V/I/Freq)",     ["guardian_angel_sensor_domains.py", "--division", "grid-watch"]),
     "battery-watch":    ("Battery-Watch: EV & Storage Thermal Runaway Precursors",                  ["guardian_angel_sensor_domains.py", "--division", "battery-watch"]),
@@ -48,6 +48,7 @@ MONITORS = {
     "any-sensor":       ("Zero-Config Any-Sensor CSV Monitor (Drop in any multi-channel CSV)",      ["guardian_angel_sensor_domains.py"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
     "army":             ("Guardian-Angel Army (25 Divisions / 134 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
+    "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
     "integrity":        ("Signal Integrity v2.2 (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
     "specialties":      ("All 10 Expanded Medical Specialties Registry & Self-Test",                ["guardian_angel_medical_specialties.py"]),
@@ -66,8 +67,8 @@ def main():
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
     ap.add_argument("--list", action="store_true", help="List all 25 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run 15/15 core suite self-test (add --full for 18/18 including groupings)")
-    ap.add_argument("--self-test-full", action="store_true", help="Run full 18/18 self-test including Squad, 12-Council, and 12+1 Binder")
+    ap.add_argument("--self-test-all", action="store_true", help="Run 16/16 core suite self-test (add --full for 19/19 including groupings)")
+    ap.add_argument("--self-test-full", action="store_true", help="Run full 19/19 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()
 
