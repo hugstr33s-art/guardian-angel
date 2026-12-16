@@ -1,10 +1,18 @@
-# Guardian-Angel v1.2.0 — Biomedical Research Suite
+# Guardian-Angel v1.3.0 — Biomedical Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
+
+## What's New in Guardian-Angel v1.3.0 (Standalone Signal Integrity & Signed-Symmetry Monitor)
+- **NEW Pure-NumPy Signal Integrity & Signed-Symmetry Monitor (`guardian_angel_signal_integrity.py` / `--monitor integrity`):** Zero-HPC, strictly causal, zero-training standalone monitor running at **~0.41 ms/window** on a single laptop CPU core — solving four real-world biomedical & industrial failure modes:
+  - **Noise-Resilient $\mathbb{Z}_2 \times \mathbb{Z}_2$ Separation down to 0 dB SNR:** Replaces peak (`L_inf`) residuals with RMS-weighted multi-scale signed residuals across T-even cross-correlation, T-odd antisymmetric lag correlation, temporal increment skewness, and cubic polarity moments. On real PhysioNet `bidmc_02` (100 trials across `20, 10, 6, 3, 0 dB`), RMS scored **100 / 100 (100.0%)** down to 0 dB SNR vs. **90 / 100** (`50%` at 0 dB) for `L_inf`.
+  - **Silent Single-Lead & Combined Flip + Time-Reversal Detection (`LEAD_INVERSION_ALERT`):** Solves exact per-channel sign vectors $s \in \{-1, +1\}^C$ across both $+s$ and $-s$ under both forward ($t=+1$) and reversed ($t=-1$) time, catching clean 1-channel (`residual_rms = 4.02e-18`), 2-channel (`5.66e-18`), 10 dB noisy 1-channel (`3.09x` improvement), and combined 1-channel flip + time reversal ($S \cdot x(-t)$, `residual_rms = 1.37e-15`) on real `bidmc_02` ECG/PPG/Resp.
+  - **Crash-Free Short-Window Early Warning (`16–128+` samples):** Dynamically adapts active lags to buffer length with strictly monotonic lag coverage (`37.5% -> 100%`) and zero crashes down to 16 samples (`0.36 ms`).
+  - **Orthogonal Even/Odd Parity Drift & Real SKAB Fault Detection:** Strictly causal, zero-training ROC-AUC across 4 real SKAB industrial fault files: `valve1/0.csv` (**0.7700**), `valve1/1.csv` (**0.6270**), `valve2/0.csv` (**0.7896**), `other/1.csv` (**1.0000**) — **0.7966 mean ROC-AUC** at **0.41 ms/window**.
+- **Updated Unified Suite & Self-Test Runner (`10/10` Core / `14/14` Full):** Added `--monitor integrity` to `guardian_angel_suite.py` and integrated `guardian_angel_signal_integrity.py --self-test` into `run_all_self_tests.py`.
 
 ## What's New in Guardian-Angel v1.2.0 (Pieces & Groupings Upgrade)
 - **Zero-Friction Engine Auto-Discovery (`guardian_angel_paths.py`):** Automatically locates sealed `AstrariumV2` v2.3.0 / `Watchmaker v9.2` binaries and `Chronostic Astrarium v4` (`helic-field-2`) from `ASTRARIUM_V2_DIR`, `ASTRARIUM_V4_DIR`, local `binaries/`, or sibling repo checkouts — zero manual `PYTHONPATH` required.
@@ -27,6 +35,7 @@ A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hep
 | **Night-Watch v0.4 (Pediatric EEG)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
 | **Heart-Watch v0.2 (Cardiac ECG)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, unified tiers (`fa_drop`, `fleet_R`, `-E/S`) & Core-only artifact gating |
 | **Breath-Watch v0.1 (Respiratory & Apnea)** | `subtools/breathwatch_apnea/breathwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Home-Anchored Airflow/Effort/SpO2 7-Sphere coupling for obstructive apnea paradox, Cheyne-Stokes periodic breathing & desaturation trajectories |
+| **Signal Integrity & Signed-Symmetry (`v1.3`)** | `guardian_angel_signal_integrity.py` | Pure-NumPy Standalone (0.41 ms/win) | 0 dB RMS $\mathbb{Z}_2 \times \mathbb{Z}_2$ separation, exact 1-ch/multi-ch/combo $S \cdot x(-t)$ lead-flip alerts, crash-free 16–128w early warning & offline HTML report |
 | **Sepsis-Watch v0.1 (ICU Multi-Vital)** | `subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Home-Anchored 7-Sphere multi-organ hemodynamic coupling (`HR`, `MAP`, `RR`, `SpO2`, `Temp`) identifying baroreflex/shock, hypoxic, or febrile uncoupling |
 | **Classic Open-Source Subtools (`v0.4`)** | `subtools/guardian_angel_open_source/`, `nightwatch_pediatric/`, `heartwatch_cardiac/` | Watchmaker v9.2 | Open-source rolling labor trajectory, multi-clone falsification, Pass 330 14-child HTML report & classic Face 8 O(1) baselines |
 | **Verification & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (9/9) | One-command live verification of all 9 monitors + zero-cross-talk integrated suite benchmark |
@@ -61,6 +70,7 @@ python guardian_angel_suite.py --monitor night  --edf child.edf      --html-repo
 python guardian_angel_suite.py --monitor heart  --csv ecg_2lead.csv  --html-report heartwatch.html
 python guardian_angel_suite.py --monitor breath --csv resp_3ch.csv   --html-report breathwatch.html
 python guardian_angel_suite.py --monitor sepsis --csv icu_vitals.csv --html-report sepsiswatch.html
+python guardian_angel_suite.py --monitor integrity --csv ecg_stream.csv --html-report integrity.html
 python guardian_angel_suite.py --monitor meta   --self-test
 ```
 

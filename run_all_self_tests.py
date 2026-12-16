@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel v1.2.0 Research Suite.
-  - Default: 9/9 Core Monitors (all Astrarium v2.3.0 84-Clock + Meta-Supervisor + Watchmaker v9.2 subtools)
-  - `--full`: 13/13 Complete Suite + Groupings (adds v4 Helic helic-field-2, 4-Unit Squad, 12-Angel Council, 12+1 Binder)
+Unified Self-Test Runner for the Guardian-Angel v1.3.0 Research Suite.
+  - Default: 10/10 Core Monitors (all Astrarium v2.3.0 84-Clock + Signal Integrity v1.3 + Meta-Supervisor + Watchmaker v9.2 subtools)
+  - `--full`: 14/14 Complete Suite + Groupings (adds v4 Helic helic-field-2, 4-Unit Squad, 12-Angel Council, 12+1 Binder)
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
@@ -21,6 +21,7 @@ CORE_TESTS = [
     ("Heart-Watch v0.3 × Astrarium v2.3.0 (84-Clock Cardiac ECG)", ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py", "--self-test"]),
     ("Breath-Watch v0.1 × Astrarium v2.3.0 (84-Clock Resp/Apnea)", ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py", "--self-test"]),
     ("Sepsis-Watch v0.1 × Astrarium v2.3.0 (84-Clock ICU Vitals)", ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py", "--self-test"]),
+    ("Signal Integrity & Signed-Symmetry v1.3 (Pure-NumPy)",       ["guardian_angel_signal_integrity.py", "--self-test"]),
     ("Hierarchical Meta-Supervisor (Tier-1 + Tier-2 Astrarium)",   ["guardian_angel_meta_supervisor.py", "--self-test"]),
     ("Guardian-Angel Open-Source v0.4 (Watchmaker v9.2)",          ["subtools/guardian_angel_open_source/watchmaker_guardian_angel_v04.py", "--self-test"]),
     ("Night-Watch Classic v0.3 (Watchmaker v9.2)",                 ["subtools/nightwatch_pediatric/watchmaker_nightwatch_v03.py", "--self-test"]),
@@ -36,8 +37,8 @@ GROUPING_TESTS = [
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel v1.2.0 Suite Self-Test Runner")
-    ap.add_argument("--full", action="store_true", help="Include v4 Helic, 4-Unit Squad, 12-Council, and 12+1 Binder (13/13)")
+    ap = argparse.ArgumentParser(description="Guardian-Angel v1.3.0 Suite Self-Test Runner")
+    ap.add_argument("--full", action="store_true", help="Include v4 Helic, 4-Unit Squad, 12-Council, and 12+1 Binder (14/14)")
     args = ap.parse_args()
 
     tests = CORE_TESTS + (GROUPING_TESTS if args.full else [])
