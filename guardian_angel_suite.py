@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v1.3.2 Unified Suite Launcher
+Guardian-Angel v1.4.0 Unified Suite Launcher
 Powered by Chronostic Astrarium v2.3.0 (84 Clocks), v4.0.0rc1 Helic Edition (4,032 Clocks, helic-field-2),
 and Standalone Signal Integrity & Signed-Symmetry Monitor v1.3 (Pure-NumPy).
 Single entrypoint to list, self-test, or launch any Guardian-Angel research monitor or grouping.
@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "1.3.2"
+VERSION = "1.4.0"
 ENGINE_VERSION = "2.3.0"
 ENGINE_V4_VERSION = "4.0.0rc1 (helic-field-2)"
 ROOT = os.path.dirname(os.path.abspath(__file__))
