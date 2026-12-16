@@ -35,7 +35,10 @@ ROOT = Path(__file__).resolve().parent
 
 
 def locate_v4_helic_dir() -> Path:
-    """Locate a local Chronostic Astrarium v4 Helic Edition kit directory."""
+    """Locate a local Chronostic Astrarium v4 Helic Edition kit (legacy source or v4.0.0-final runtime bundle)."""
+    from guardian_angel_paths import ensure_engine_paths
+    ensure_engine_paths()
+
     candidates = []
     env_dir = os.environ.get("ASTRARIUM_V4_DIR")
     if env_dir:
@@ -45,9 +48,21 @@ def locate_v4_helic_dir() -> Path:
             base / "astrarium_v4_helic" / "Chronostic-Astrarium-v4-Helic-Edition-Linux-CPU",
             base / "Chronostic-Astrarium-v4-Helic-Edition-Linux-CPU",
             base / "chronostic-astrarium-v4",
+            base / "Astrarium-4-Helic-Final",
         ])
+    for sp in sys.path:
+        if sp:
+            candidates.append(Path(sp))
+
+    def _has_v4(d: Path) -> bool:
+        return (
+            d.is_dir()
+            and ((d / "gears.py").is_file() or (d / "gears.pyc").is_file())
+            and ((d / "members.py").is_file() or (d / "members.pyc").is_file())
+        )
+
     for c in candidates:
-        if c.is_dir() and (c / "gears.py").is_file() and (c / "members.py").is_file():
+        if _has_v4(c):
             return c
     raise FileNotFoundError(
         "Chronostic Astrarium v4 Helic Edition kit not found. "

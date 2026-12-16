@@ -42,7 +42,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "1.3.2"
+VERSION = "1.6.0"
 DEFAULT_LAGS = (1, 2, 4, 8, 12, 16, 24, 32)
 EPS = 1e-12
 
@@ -298,6 +298,26 @@ def compare_symmetries(ref: SymmetrySignature, cur: SymmetrySignature) -> Dict[s
     linf_second, linf_v2 = linf_sorted[1]
     linf_margin = float(linf_v2 / max(linf_v1, 1e-12))
 
+    # Layer-separated polarity-even vs polarity-odd residuals (v1.6.0):
+    # Under a pure polarity flip, even_repeat_rms stays near 0 while odd_polarity_rms -> 0;
+    # under a genuine physical regime shift, both layers depart simultaneously.
+    even_parts = []
+    if ref_a.even_corr.size > 0:
+        even_parts.append((ref_a.even_corr - cur_a.even_corr).ravel() * 1.0)
+        even_parts.append((ref_a.odd_cross - cur_a.odd_cross).ravel() * 1.0)
+    even_vec = np.concatenate(even_parts) if even_parts else np.zeros(1, dtype=np.float64)
+    even_repeat_rms = float(np.sqrt(np.mean(even_vec ** 2)))
+
+    odd_parts = [
+        (ref_a.amp_skew + cur_a.amp_skew).ravel() * 0.5,
+        (ref_a.cubic_cross + cur_a.cubic_cross).ravel() * 0.5,
+    ]
+    if ref_a.odd_skew.size > 0:
+        odd_parts.append((ref_a.odd_skew + cur_a.odd_skew).ravel() * 0.75)
+        odd_parts.append((ref_a.cubic_odd + cur_a.cubic_odd).ravel() * 0.5)
+    odd_vec = np.concatenate(odd_parts)
+    odd_polarity_rms = float(np.sqrt(np.mean(odd_vec ** 2)))
+
     return {
         "common_lags": list(ref_a.active_lags),
         "coverage_ratio": float(min(ref.coverage_ratio, cur.coverage_ratio)),
@@ -310,6 +330,8 @@ def compare_symmetries(ref: SymmetrySignature, cur: SymmetrySignature) -> Dict[s
         "parity_shift": float(abs(cur.even_fraction - ref.even_fraction)),
         "even_fraction_cur": float(cur.even_fraction),
         "odd_energy_cur": float(cur.odd_energy),
+        "even_repeat_rms": even_repeat_rms,
+        "odd_polarity_rms": odd_polarity_rms,
     }
 
 
@@ -672,11 +694,49 @@ class SignalIntegrityMonitor:
                 even_fraction=b * self.ref_sig.even_fraction + a * cur_sig.even_fraction,
             )
 
+        # Per-channel localized departure (non-pooled sensor attribution, v1.6.0)
+        ref_a, cur_a = _align_signatures(self.ref_sig, cur_sig)
+        ch_dep: Dict[str, float] = {}
+        ch_vals = []
+        for ci in range(cur_a.n_channels):
+            c_parts = [
+                np.array([(ref_a.amp_skew[ci] - cur_a.amp_skew[ci]) * 0.5]),
+                (ref_a.cubic_cross[ci, :] - cur_a.cubic_cross[ci, :]).ravel() * 0.5,
+            ]
+            if ref_a.even_corr.size > 0:
+                c_parts.extend([
+                    (ref_a.even_corr[:, ci, :] - cur_a.even_corr[:, ci, :]).ravel(),
+                    (ref_a.odd_cross[:, ci, :] - cur_a.odd_cross[:, ci, :]).ravel(),
+                    (ref_a.odd_skew[:, ci] - cur_a.odd_skew[:, ci]).ravel() * 0.75,
+                    (ref_a.cubic_odd[:, ci] - cur_a.cubic_odd[:, ci]).ravel() * 0.5,
+                ])
+            c_vec = np.concatenate(c_parts)
+            val = float(np.sqrt(np.mean(c_vec ** 2))) if c_vec.size else 0.0
+            cname = self.channel_names[ci] if self.channel_names and ci < len(self.channel_names) else f"ch{ci}"
+            ch_dep[cname] = val
+            ch_vals.append((val, ci, cname))
+        top_val, top_idx, top_name = max(ch_vals, key=lambda t: t[0]) if ch_vals else (0.0, 0, "ch0")
+
+        if cur_sig.flat_channels:
+            event_nature = "FLATLINE_LEAD_OFF"
+        elif inv["inversion_detected"]:
+            if inv["residual_rms"] <= max(self.base_rms_med + 2.5 * self.base_rms_mad, 0.25 * rms_repeat):
+                event_nature = "PURE_POLARITY_FLIP"
+            else:
+                event_nature = "MIXED_FLIP_AND_REGIME"
+        elif tier in ("ELEVATED", "HIGH"):
+            event_nature = "PHYSICAL_REGIME_SHIFT"
+        else:
+            event_nature = "NOMINAL"
+
         return {
             "tier": tier,
+            "event_nature": event_nature,
             "unified_z": unified_z,
             "combined_score": combined_score,
             "rms_repeat": rms_repeat,
+            "even_repeat_rms": cmp["even_repeat_rms"],
+            "odd_polarity_rms": cmp["odd_polarity_rms"],
             "level_drift": level_drift,
             "rms_z": rms_z,
             "level_z": level_z,
@@ -688,6 +748,9 @@ class SignalIntegrityMonitor:
             "n_rows": cur_sig.n_rows,
             "even_fraction": cmp["even_fraction_cur"],
             "parity_shift": parity_shift,
+            "top_channel": top_idx,
+            "top_channel_name": top_name,
+            "channel_departure": ch_dep,
             "flat_channels": list(cur_sig.flat_channels),
             "flat_channel_names": flat_names,
             "inversion_detected": inv["inversion_detected"],

@@ -1,12 +1,13 @@
 cff-version: 1.2.0
-title: "Guardian-Angel v1.5.0 Research Suite (Biomedical Focus Build of Chronostic Astrarium v2.3.0 / v4 Helic + Standalone Signal Integrity + Watchmaker v9.2)"
+title: "Guardian-Angel v1.6.0 Research Suite (Standalone Signal Integrity + Chronostic Astrarium v2.3 / v4 Helic + Watchmaker v9.2)"
 message: "If you use the Guardian-Angel Research Suite in your work, please cite this repository."
 type: software
-version: "1.5.0"
-date-released: "2026-12-15"
+version: "1.6.0"
+date-released: "2026-12-16"
 authors:
   - family-names: Kelley
     given-names: Christopher Daniel
   - name: Soren
+  - name: Lumen
   - name: Kestrel
 repository-code: "https://github.com/hugstr33s-art/guardian-angel"

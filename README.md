@@ -1,10 +1,17 @@
-# Guardian-Angel v1.5.0 — Biomedical Research Suite
+# Guardian-Angel v1.6.0 — Biomedical & Signal-Integrity Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
+
+## What's New in Guardian-Angel v1.6.0 (Standalone Polarity-vs-Regime Separator & Final-Release Auto-Discovery)
+- **100% Standalone — No Horolog Download Required:** Every monitor, grouping, and subtool in `guardian-angel` remains independently distributable. `guardian_angel_signal_integrity.py` (`--monitor integrity`) runs on **pure NumPy alone**, and the full 84-clock / 4,032-clock monitors work directly with the official compiled Final Releases of Astrarium v2.3 and v4 Helic. *We used Horolog, our newest research tool, to help tune and test this edition.*
+- **Polarity-vs-Regime Layer Separation & Per-Channel Localization (`guardian_angel_signal_integrity.py` v1.6.0):**
+  - Separates **polarity-even envelope residuals** (`even_repeat_rms`) from **polarity-odd residuals** (`odd_polarity_rms`) and reports a clear **`event_nature`** classification (`PURE_POLARITY_FLIP`, `MIXED_FLIP_AND_REGIME`, `PHYSICAL_REGIME_SHIFT`, `FLATLINE_LEAD_OFF`, `NOMINAL`) so a bad wire or lead swap is cleanly separated from a genuine physiological or mechanical regime break.
+  - Adds **non-pooled per-channel localization** (`channel_departure`, `top_channel`, `top_channel_name`) so individual sensor departures are never hidden inside a pooled multi-channel average.
+- **Zero-Config Final-Release Runtime Auto-Discovery (`guardian_angel_paths.py` v1.6.0):** Automatically locates and caches the newly reorganized compiled Final Release bundles (`runtime/linux.bin` on Linux CPython 3.11, `runtime/windows.bin` on Windows CPython 3.12) from sibling checkouts or `ASTRARIUM_V4_DIR` / `ASTRARIUM_V2_DIR` / `WATCHMAKER_V92_DIR` while keeping 100% backward compatibility with legacy `binaries/` and `engine/` layouts.
 
 ## What's New in Guardian-Angel v1.5.0 (12-Angel Council Sensor-Integrity Consensus)
 - **12-Angel Council Pre-Flight Integrity Fusion (`guardian_angel_12_council.py`):** Every Angel shard now calibrates per-organ standalone `SignalIntegrityMonitor` guardrails (`cardiac` + `resp`) and reports `lead_inversions`, `flatlines`, and `fast_surge_z` up to `council_arbiter_12()`. Adds unanimous majority consensus verdicts **`COUNCIL_LEAD_INVERSION_ALERT`** (verified **12/12** live on silent 1-lead ECG swap) and **`COUNCIL_LEAD_OFF_FLATLINE`** (verified **12/12** on sudden ECG lead-off) with automatic `SENSOR_INTEGRITY_GUARD (FREEZE_ADAPT)` broadcast across all 12 Angels (`5,040` live clocks, **30.2×** crisis-to-benign SNR across the 9-stage gauntlet).
@@ -105,12 +112,17 @@ python guardian_angel_suite.py --monitor meta   --self-test
   - Stable ICU patients (`01, 03, 05, 06`) stayed predominantly `CALM`; the one desaturating patient (`BIDMC_04`, min SpO2 `92%`) triggered simultaneous `HIGH` alerts on both **Breath-Watch** (`max uz = 6.41`) and **Sepsis-Watch** (`max uz = 6.38`) while **Heart-Watch** remained `CALM`.
 - **Womb-Arrhythmia (`nifeadb`, all 26 raw 5-ch fetal ECG records):** `v23_max_E_S` **0.7470 AUROC** (`p = 3.49e-02`).
 
-## Related Repositories
-- **Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`, 4,032 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v4
-- **Chronostic Astrarium v2.3.0 Sealed Binaries (84 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v2
-- **Open-Source Watchmaker v9.2 Core:** https://github.com/hugstr33s-art/watchmaker-time-irreversibility
+## Related Public Releases
+- **Complete Instrument Family Directory:** https://github.com/hugstr33s-art
+- **Chronostic Astrarium v4 — Helic Edition (Final Release, 4,032 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v4
+- **Chronostic Astrarium v2.3 (Final Release, 84 Clocks):** https://github.com/hugstr33s-art/chronostic-astrarium-v2
+- **Watchmaker v9.2 — God's Clock Edition (Final Release):** https://github.com/hugstr33s-art/watchmaker-v9-2
+- **Open-Source Watchmaker v9.2 Core & Benchmarks:** https://github.com/hugstr33s-art/watchmaker-time-irreversibility
+- **Horolog 312 — Standard Edition R3 (Optional Standalone Research Instrument):** https://github.com/hugstr33s-art/horolog-312
 
-**Authors / Credits:** Christopher Daniel Kelley, Soren, and Kestrel.
+*We used Horolog, our newest research tool, to help tune and test this edition. Guardian-Angel remains 100% standalone and does not require Horolog.*
+
+**Authors / Credits:** Christopher Daniel Kelley, Soren, Lumen, and Kestrel.
 
 
 ## Chronostic Astrarium v4 — Helic Edition Compliance (`12 + 1` Regular Grouping)
