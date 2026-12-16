@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.5.0 — BabyHorologBattlegroup (Angel + 24-Angel Horolog Army Fusion).
+Guardian-Angel v4.6.0 — BabyHorologBattlegroup (Angel + 24-Angel Horolog Army Fusion).
 
 First-class bedside neonatal seizure & cortical-propagation monitor fusing:
-  1. Angel Core (`NeonatalSeizureGuardian v4.5.0`):
+  1. Angel Core (`NeonatalSeizureGuardian v4.6.0`):
      - 18-derivation Full Clinical Neonatal Montage (Double-Banana + Midline/Vertex + Transverse)
      - Narrowband (0.75-9.5 Hz) vs. Broadband (15-30 Hz) EMG/Crying Purity Gate
      - Band-limited Kinetic Line-Length + Disjoint-Electrode Cross-Channel Phase-Locking
@@ -51,7 +51,7 @@ BABY_HOROLOG_THEATERS: Tuple[str, ...] = (
 )
 
 # Each entry: (unit_key, display_name, theater_idx, preferred_6_bipolar_indices_mod_n_bip)
-# Canonical 18-derivation index map in NeonatalSeizureGuardian v4.5.0:
+# Canonical 18-derivation index map in NeonatalSeizureGuardian v4.6.0:
 #  0:Fp1-F3  1:F3-C3  2:C3-P3  3:P3-O1
 #  4:Fp2-F4  5:F4-C4  6:C4-P4  7:P4-O2
 #  8:F7-T3   9:T3-T5 10:F8-T4 11:T4-T6
@@ -282,7 +282,7 @@ class BabyHorologBattlegroup:
                 self._army_ll_med = 0.15 * self._army_ll_med + 0.85 * rm
                 self._army_ll_mad = 0.15 * self._army_ll_mad + 0.85 * rma
 
-        # Fused Battlegroup score (inherits Angel v4.5.0 Theta-Alpha + sustained-discharge escalation)
+        # Fused Battlegroup score (inherits Angel v4.6.0 Theta-Alpha + sustained-discharge escalation)
         self._hist_fused.append(army_clean_z)
         if len(self._hist_fused) > self.persistence_windows:
             self._hist_fused = self._hist_fused[-self.persistence_windows:]

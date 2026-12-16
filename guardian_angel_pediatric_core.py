@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.5.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
+Guardian-Angel v4.6.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
 
 Unites TWO complementary layers in 100% standalone pure NumPy (zero training, zero GPU):
   - Layer A (Dual-Layer Artifact & Wire Guard — SignalIntegrityMonitor):
@@ -632,7 +632,7 @@ class ICUHypoxiaGuardian:
 
 class NeonatalSeizureGuardian:
     """
-    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.5.0):
+    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.6.0):
       1. 18-Derivation Full Clinical Neonatal Montage (12 longitudinal Double-Banana pairs
          + 6 midline/vertex & transverse central pairs: Fz-Cz, Cz-Pz, C3-Cz, Cz-C4, T3-C3,
          C4-T4 — eliminates vertex/central seizure blindspots such as Blind Baby 15).
@@ -918,13 +918,39 @@ class NeonatalSeizureGuardian:
         else:
             theta_alpha_frac = 0.0
 
+        # v4.6.0 Orthogonal Morphological & Artifact-Topology Observables (reuses F, P, e_emg):
+        # 1) Amplitude-invariant 1-15 Hz TKEO & Hjorth Mobility (catches low-voltage/fast-cortical seizures)
+        # 2) Sub-1.25 Hz ultra-slow dominance ratio (rejects stationary <1.25 Hz sway/rocking)
+        # 3) Single-wire spatial power concentration (rejects isolated loose-wire artifacts when top_coh < 0.25)
+        m_bp15 = (freqs >= 1.0) & (freqs <= min(15.0, nyq_cap))
+        m_lo125 = (freqs >= 0.25) & (freqs <= min(1.25, nyq_cap))
+        m_all15 = (freqs >= 0.25) & (freqs <= min(15.0, nyq_cap))
+        if np.any(m_bp15) and W > 4:
+            F_bp15 = np.zeros_like(F)
+            F_bp15[m_bp15] = F[m_bp15]
+            xb15 = np.fft.irfft(F_bp15, n=W, axis=0)
+            std15 = np.std(xb15, axis=0) + 1e-9
+            xn15 = xb15 / std15
+            e_bp15 = np.sum(P[m_bp15], axis=0)
+            clean15 = e_bp15 / (e_bp15 + 2.0 * e_emg + 1e-9)
+            tkeo_ch = np.mean(np.abs(xn15[1:-1] ** 2 - xn15[:-2] * xn15[2:]), axis=0) * clean15
+            mob_ch = (np.std(np.diff(xb15, axis=0), axis=0) / std15) * clean15
+            lo_dom = float(np.median(np.sum(P[m_lo125], axis=0) / (np.sum(P[m_all15], axis=0) + 1e-9))) if np.any(m_lo125) else 0.0
+            sp_conc = float(np.max(e_bp15) / (np.median(e_bp15) + 1e-9))
+        else:
+            tkeo_ch = np.zeros(bip.shape[1], dtype=np.float64)
+            mob_ch = np.zeros(bip.shape[1], dtype=np.float64)
+            lo_dom = 0.0
+            sp_conc = 1.0
+        self._last_morph_state = (tkeo_ch, mob_ch, lo_dom, sp_conc)
+
         emg_rms = np.sqrt(e_emg / max(1, W))
         return feat, ll_bp, rms_ch, top_coh, theta_alpha_frac, purity, tonality, freq_lock, peak_conc, emg_rms, rhythm_ch
 
     def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> Dict[str, object]:
         """Calibrate per-derivation calm seizure-band, line-length, RMS, coherence, and EMG floors causally."""
         self._prev_spec = None
-        feat_list, ll_list, rms_list, coh_list, ta_list, rhy_list, emg_list = [], [], [], [], [], [], []
+        feat_list, ll_list, rms_list, coh_list, ta_list, rhy_list, emg_list, tk_list, mb_list = [], [], [], [], [], [], [], [], []
         for win in calm_windows:
             arr = np.asarray(win, dtype=np.float64)
             ecg_sig = arr[:, self._ecg_idx] if (arr.ndim == 2 and self._ecg_idx is not None and self._ecg_idx < arr.shape[1]) else None
@@ -940,6 +966,8 @@ class NeonatalSeizureGuardian:
             ta_list.append(float(ta_f))
             rhy_list.append(float(np.mean(np.sort(rhy_ch)[-min(2, len(rhy_ch)):])))
             emg_list.append(emg_r)
+            tk_list.append(self._last_morph_state[0])
+            mb_list.append(self._last_morph_state[1])
 
         self._init_med, self._init_mad = self._med_mad(feat_list)
         self._med_sz, self._mad_sz = self._init_med.copy(), self._init_mad.copy()
@@ -988,6 +1016,13 @@ class NeonatalSeizureGuardian:
         self._evol_spec_hist = []
         self._evol_rms_hist = []
         self._evol_sp_hist = []
+        tk_mat = np.vstack(tk_list)
+        self._tk_med = np.median(tk_mat, axis=0)
+        self._tk_mad = np.maximum(1.4826 * np.median(np.abs(tk_mat - self._tk_med), axis=0), 0.008)
+        mb_mat = np.vstack(mb_list)
+        self._mb_med = np.median(mb_mat, axis=0)
+        self._mb_mad = np.maximum(1.4826 * np.median(np.abs(mb_mat - self._mb_med), axis=0), 0.015)
+        self._morph_hist = []
         self._calibrated = True
         return {
             "calibrated": True,
@@ -1068,7 +1103,7 @@ class NeonatalSeizureGuardian:
         if self._sustained_streak >= 8:
             sustained_score += 1.30 * min(1.0, (self._sustained_streak - 7) / 6.0)
 
-        # v4.5.0 ACNS Spectral Evolution & Spatial Focus Stability (strictly causal, 20s ring buffer):
+        # v4.6.0 ACNS Spectral Evolution & Spatial Focus Stability (strictly causal, 20s ring buffer):
         # True cortical seizures stay spatially anchored to a focus (low dSp) while their spectrum evolves
         # over 20s (dL = lock_4s - lock_20s > 0.03); erratic bedside artifacts (rocking, wire jiggle) jump
         # spatially (high dSp & dAmp) with zero spectral evolution and low cross-channel coherence.
@@ -1096,6 +1131,22 @@ class NeonatalSeizureGuardian:
                 if dSp > 0.30 and dAmp > 0.50 and dL < 0.025 and top_coh < 0.55:
                     pen = 1.0 - 0.45 * min(1.0, (dSp - 0.30) / 0.16) * min(1.0, (dAmp - 0.50) / 0.35)
                     sustained_score *= pen
+
+        # v4.6.0 Amplitude-Invariant Morphological Surge + Ultra-Slow & Single-Wire Guards:
+        tk_ch, mb_ch, lo_dom, sp_conc = self._last_morph_state
+        z_tk = np.clip((tk_ch - self._tk_med) / self._tk_mad, 0.0, 6.0)
+        z_mb = np.clip((mb_ch - self._mb_med) / self._mb_mad, 0.0, 6.0)
+        k_m = min(3, len(z_tk))
+        morph_raw = 0.5 * float(np.mean(np.sort(z_tk)[-k_m:])) + 0.5 * float(np.mean(np.sort(z_mb)[-k_m:]))
+        self._morph_hist.append(morph_raw)
+        if len(self._morph_hist) > 3:
+            self._morph_hist.pop(0)
+        morph_sust = float(np.median(self._morph_hist))
+        sustained_score += 0.30 * max(0.0, morph_sust - 2.0)
+        if lo_dom > 0.78:
+            sustained_score *= (1.0 - 0.55 * min(1.0, (lo_dom - 0.78) / 0.14))
+        if sp_conc > 11.0 and top_coh < 0.25:
+            sustained_score *= (1.0 - 0.50 * min(1.0, (sp_conc - 11.0) / 8.0))
 
         self._step_count += 1
 

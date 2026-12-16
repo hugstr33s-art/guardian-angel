@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.5.0 — 1,000-Patient Clinical & Adversarial Stress-Test Gauntlet
+Guardian-Angel v4.6.0 — 1,000-Patient Clinical & Adversarial Stress-Test Gauntlet
 =================================================================================
 Co-developed by Christopher Daniel Kelley & Soren.
 Research Prototype Only — 100% standalone pure NumPy, strictly causal, zero GPU.
 
 Runs 1,000 distinct patient streams across 10 clinical & adversarial stress cohorts
-(100 patients per cohort) through NeonatalSeizureGuardian v4.5.0 and
-BabyHorologBattlegroup v4.5.0:
+(100 patients per cohort) through NeonatalSeizureGuardian v4.6.0 and
+BabyHorologBattlegroup v4.6.0:
   1. 100 Calm Neonatal Control Patients (varied 1/f background, 8-45 uV)
   2. 100 Electrode-Pop / Lead-Off / Flatline-Noise Stress Patients (incl. B72-style 2.5 uV)
   3. 100 Heavy Broadband Muscle EMG / Crying Stress Patients (15-30 Hz bursts)
@@ -286,7 +286,7 @@ def run_gauntlet() -> None:
         cohort_stats.append(("10. Extreme Chaos / Multi-fs / Edge (100)", f"Finite & Zero-Crash={ok_chaos}/100", ok_chaos == 100))
 
     elapsed = time.perf_counter() - t0
-    print(f"\n=== GUARDIAN-ANGEL v4.5.0 — 1,000-PATIENT CLINICAL & ADVERSARIAL GAUNTLET ===")
+    print(f"\n=== GUARDIAN-ANGEL v4.6.0 — 1,000-PATIENT CLINICAL & ADVERSARIAL GAUNTLET ===")
     all_pass = (nan_or_crash == 0)
     for name, detail, passed in cohort_stats:
         tag = "PASS" if passed else "FAIL"
