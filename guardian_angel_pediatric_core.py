@@ -969,7 +969,7 @@ class NeonatalSeizureGuardian:
         # giving coh * ta >= 0.30 (vs <= 0.26 even in t=0 seizing neonates!).
         self._init_ta_med = float(np.median(ta_list)) if ta_list else 0.0
         self._init_rhy_med = float(np.median(rhy_list)) if rhy_list else 0.0
-        self._mature_bg = float(np.clip((self._init_coh_med * self._init_ta_med - 0.27) / 0.12, 0.0, 1.0))
+        self._mature_bg = float(np.clip((self._init_coh_med * self._init_ta_med - 0.27) / 0.12, 0.0, 1.0)) if self._init_coh_med >= 0.61 else 0.0
         occ_floor = float(np.clip((med_occ_alpha - 0.28) / 0.20, 0.0, 1.0)) * 2.5
         mature_rhy_floor = self._mature_bg * max(0.0, self._init_rhy_med * 10.0 - 2.0)
         self._alpha_rhythm_floor = max(occ_floor, mature_rhy_floor)
@@ -1049,7 +1049,7 @@ class NeonatalSeizureGuardian:
         base_sustained = float(np.median(self._hist_scores))
 
         # v4.2.0 Theta-Alpha + Sustained-Discharge Escalation (strictly causal):
-        # Differentiates >=32s sustained Theta-Alpha phase-locked cortical discharges from brief
+        # Empirical >=32s sustained-discharge confidence escalation (note: ACNS defines seizures as >=10s;
         # control arousals and slow quiet-sleep delta (lifts recall +9.2% at 0.00% false CRITICALs).
         ta_base = 0.36 + self._mature_bg * max(0.0, self._init_ta_med - 0.36)
         coh_ta_base = 0.38 + self._mature_bg * max(0.0, self._init_coh_med - 0.38)
