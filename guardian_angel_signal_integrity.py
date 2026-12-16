@@ -745,7 +745,7 @@ class SignalIntegrityMonitor:
                 event_nature = "PURE_POLARITY_FLIP"
             else:
                 event_nature = "MIXED_FLIP_AND_REGIME"
-        elif tier in ("ELEVATED", "HIGH") or (watcher_even_z >= 3.0 and unified_z >= 1.6):
+        elif tier in ("ELEVATED", "HIGH") or (watcher_even_z >= 3.0 and unified_z >= 1.6) or (unified_z >= 3.0 and watcher_even_z >= 1.2):
             event_nature = "PHYSICAL_REGIME_SHIFT"
         else:
             event_nature = "NOMINAL"

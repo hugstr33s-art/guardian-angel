@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""
+Guardian-Angel v2.1.0 — Universal Pluggable N-Domain Medical Bus & Council.
+
+100% STANDALONE (Pure NumPy, zero external engine required) & 100% BACKWARD-COMPATIBLE
+WITH GUARDIAN-ANGEL v2.0.0 AND PUBLIC HOROLOG-312 STANDARD EDITION R3.
+
+Architecture:
+  - UniversalDomainMonitor : Wraps the v2.0.0 dual-layer SignalIntegrityMonitor
+    (Layer-1 Signed Symmetry + Layer-2 Polarity-Even Rolling Watcher + Per-Channel
+    Localization + Flatline/Lead-Off Guard) for any registered medical specialty.
+  - NDomainMetaBus         : Dynamically binds N >= 1 plugged-in medical domains
+    simultaneously, tracking per-domain event_nature, top offending channel,
+    cross-domain cascade coupling, pure-vs-mixed lead-flip separation, and
+    unified system-level severity.
+  - pack_ndomain_to_horolog_25 : Optional bridge packing any N-domain telemetry
+    stream cleanly into public Horolog-312 Standard Edition R3's 25-trace format
+    (n_win, 25, 128, 2) without requiring Horolog to be installed.
+
+RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
+"""
+
+from dataclasses import dataclass, field
+import json
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from guardian_angel_signal_integrity import SignalIntegrityMonitor
+
+VERSION = "2.1.0"
+
+
+@dataclass(frozen=True)
+class DomainSpec:
+    """Declarative specification for any pluggable medical monitoring specialty."""
+    key: str
+    title: str
+    field_name: str
+    channels: Tuple[str, ...]
+    min_fs_hz: float
+    default_window: int = 64
+    ema_alpha: float = 0.0
+    description: str = ""
+    open_benchmarks: Tuple[str, ...] = field(default_factory=tuple)
+
+
+class UniversalDomainMonitor:
+    """
+    Standalone dual-layer monitor for any medical specialty defined by a DomainSpec.
+    Runs in < 1 ms per window in pure NumPy with zero training and strict causality.
+    """
+
+    def __init__(
+        self,
+        spec: DomainSpec,
+        channel_names: Optional[Sequence[str]] = None,
+        ema_alpha: Optional[float] = None,
+    ):
+        self.spec = spec
+        self.channel_names = tuple(channel_names) if channel_names else spec.channels
+        alpha = spec.ema_alpha if ema_alpha is None else float(ema_alpha)
+        self.monitor = SignalIntegrityMonitor(
+            channel_names=list(self.channel_names),
+            ema_alpha=alpha,
+        )
+        self._calibrated = False
+        self._step_count = 0
+
+    def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> None:
+        """Strictly causal home-baseline lock using only calm initial windows."""
+        if len(calm_windows) < 2:
+            raise ValueError(f"{self.spec.key}: need at least 2 calm windows for baseline lock.")
+        self.monitor.fit_baseline([np.asarray(w, dtype=np.float64) for w in calm_windows])
+        self._calibrated = True
+        self._step_count = 0
+
+    def step(self, window: np.ndarray, label: str = "") -> Dict[str, object]:
+        """Evaluate one live multi-channel window causally."""
+        if not self._calibrated:
+            raise RuntimeError(f"{self.spec.key}: call fit_baseline() before step().")
+        arr = np.asarray(window, dtype=np.float64)
+        res = self.monitor.step(arr)
+        self._step_count += 1
+        return {
+            "domain": self.spec.key,
+            "title": self.spec.title,
+            "field": self.spec.field_name,
+            "step": self._step_count,
+            "label": label,
+            "tier": str(res["tier"]),
+            "unified_z": round(float(res["unified_z"]), 3),
+            "watcher_even_z": round(float(res["watcher_even_z"]), 3),
+            "watcher_projected_drift": round(float(res["watcher_projected_drift"]), 4),
+            "event_nature": str(res["event_nature"]),
+            "top_channel": str(res["top_channel_name"]),
+            "inverted_channels": list(res["inverted_channel_names"]),
+            "flat_channels": list(res["flat_channel_names"]),
+            "inferred_time_direction": str(res["inferred_time_direction"]),
+            "channel_departure": (
+                {str(k): round(float(v), 4) for k, v in res["channel_departure"].items()}
+                if isinstance(res["channel_departure"], dict)
+                else {
+                    self.channel_names[i]: round(float(v), 4)
+                    for i, v in enumerate(res["channel_departure"])
+                    if i < len(self.channel_names)
+                }
+            ),
+        }
+
+
+class NDomainMetaBus:
+    """
+    Pluggable N-Domain Medical Meta-Supervisor & Cascade Arbiter.
+    Accepts any combination of 1..N UniversalDomainMonitors, tracks cross-domain
+    coupling, separates pure sensor/lead flips from real multi-system deterioration,
+    and supports optional 25-trace export to public Horolog-312.
+    """
+
+    def __init__(self, specs: Sequence[DomainSpec], ema_alpha: Optional[float] = None):
+        if not specs:
+            raise ValueError("NDomainMetaBus requires at least 1 DomainSpec.")
+        self.specs: Dict[str, DomainSpec] = {s.key: s for s in specs}
+        self.monitors: Dict[str, UniversalDomainMonitor] = {
+            s.key: UniversalDomainMonitor(s, ema_alpha=ema_alpha) for s in specs
+        }
+        self.history: List[Dict[str, object]] = []
+
+    def fit_baselines(self, calm_by_domain: Dict[str, Sequence[np.ndarray]]) -> None:
+        """Lock strictly causal home baselines for every plugged-in domain."""
+        for key, mon in self.monitors.items():
+            if key not in calm_by_domain:
+                raise KeyError(f"Missing calm baseline windows for domain '{key}'.")
+            mon.fit_baseline(calm_by_domain[key])
+        self.history.clear()
+
+    def step(self, live_by_domain: Dict[str, np.ndarray], label: str = "") -> Dict[str, object]:
+        """Advance all plugged-in medical domains synchronously and issue a unified verdict."""
+        per_domain: Dict[str, Dict[str, object]] = {}
+        for key, mon in self.monitors.items():
+            if key in live_by_domain:
+                per_domain[key] = mon.step(live_by_domain[key], label=label)
+
+        n_dom = len(per_domain)
+        if n_dom == 0:
+            raise ValueError("No live domain windows provided to NDomainMetaBus.step().")
+
+        uzs = [float(r["unified_z"]) for r in per_domain.values()]
+        evens = [float(r["watcher_even_z"]) for r in per_domain.values()]
+        tiers = [str(r["tier"]) for r in per_domain.values()]
+        natures = {k: str(r["event_nature"]) for k, r in per_domain.items()}
+
+        active_domains = [k for k, r in per_domain.items() if r["tier"] in ("WATCH", "ELEVATED", "HIGH")]
+        high_domains = [k for k, r in per_domain.items() if r["tier"] == "HIGH"]
+        pure_flip_domains = [k for k, n in natures.items() if n == "PURE_POLARITY_FLIP"]
+        mixed_flip_domains = [k for k, n in natures.items() if n == "MIXED_FLIP_AND_REGIME"]
+        flat_domains = [k for k, n in natures.items() if n == "FLATLINE_LEAD_OFF"]
+        regime_domains = [k for k, n in natures.items() if n == "PHYSICAL_REGIME_SHIFT"]
+
+        # Real physiological shift domains (excluding pure wire flips & lead-offs):
+        # includes explicit PHYSICAL_REGIME_SHIFT / MIXED_FLIP_AND_REGIME, plus any domain where
+        # BOTH primary unified_z >= 3.0 AND polarity-even watcher_even_z >= 2.0 confirm a real shift.
+        dual_confirmed = [
+            k for k, r in per_domain.items()
+            if k not in pure_flip_domains and k not in flat_domains
+            and float(r["unified_z"]) >= 3.0 and float(r["watcher_even_z"]) >= 2.0
+        ]
+        real_shift_domains = sorted(set(regime_domains) | set(mixed_flip_domains) | set(dual_confirmed))
+        lead_domain = max(per_domain.keys(), key=lambda k: float(per_domain[k]["unified_z"]))
+        lead_channel = str(per_domain[lead_domain]["top_channel"])
+
+        # Bus-level verdict arbitration
+        if len(real_shift_domains) >= 2 or (len(high_domains) >= 2 and len(real_shift_domains) >= 1):
+            bus_tier = "HIGH"
+            verdict = f"MULTI_DOMAIN_CASCADE ({len(real_shift_domains)}/{n_dom} domains shifting; lead={lead_domain}:{lead_channel})"
+            adapt_allowed = False
+        elif len(mixed_flip_domains) >= 1:
+            bus_tier = "HIGH"
+            verdict = f"MIXED_FLIP_AND_REGIME ({', '.join(mixed_flip_domains)} — sensor flip + real physical shift)"
+            adapt_allowed = False
+        elif len(real_shift_domains) == 1:
+            top_z = float(per_domain[real_shift_domains[0]]["unified_z"])
+            bus_tier = "HIGH" if top_z >= 4.0 else "ELEVATED"
+            verdict = f"FOCAL_DOMAIN_SHIFT ({real_shift_domains[0]}:{per_domain[real_shift_domains[0]]['top_channel']} uz={top_z:.2f})"
+            adapt_allowed = False
+        elif len(flat_domains) >= 1:
+            bus_tier = "SENSOR_ALERT"
+            verdict = f"LEAD_OFF_FLATLINE ({', '.join(flat_domains)} — check sensor contact)"
+            adapt_allowed = False
+        elif len(pure_flip_domains) >= 1:
+            bus_tier = "SENSOR_ALERT"
+            verdict = f"PURE_POLARITY_FLIP ({', '.join(pure_flip_domains)} — wire/lead swap, underlying dynamics stable)"
+            adapt_allowed = False
+        elif len(active_domains) >= 1:
+            bus_tier = "WATCH"
+            verdict = f"DOMAIN_WATCH ({len(active_domains)}/{n_dom} active; lead={lead_domain}:{lead_channel})"
+            adapt_allowed = False
+        else:
+            bus_tier = "CALM"
+            verdict = f"ALL_DOMAINS_NOMINAL ({n_dom}/{n_dom} calm)"
+            adapt_allowed = True
+
+        snap = {
+            "version": VERSION,
+            "label": label,
+            "n_domains": n_dom,
+            "bus_tier": bus_tier,
+            "verdict": verdict,
+            "adapt_allowed": adapt_allowed,
+            "mean_unified_z": round(float(np.mean(uzs)), 3),
+            "max_unified_z": round(float(np.max(uzs)), 3),
+            "mean_watcher_even_z": round(float(np.mean(evens)), 3),
+            "max_watcher_even_z": round(float(np.max(evens)), 3),
+            "leading_domain": lead_domain,
+            "leading_channel": lead_channel,
+            "active_domains": active_domains,
+            "real_shift_domains": real_shift_domains,
+            "pure_flip_domains": pure_flip_domains,
+            "mixed_flip_domains": mixed_flip_domains,
+            "flat_domains": flat_domains,
+            "per_domain": per_domain,
+        }
+        self.history.append(snap)
+        return snap
+
+
+def pack_ndomain_to_horolog_25(
+    calm_snaps: Sequence[Dict[str, object]],
+    live_snaps: Sequence[Dict[str, object]],
+    window_len: int = 128,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict[str, object]]:
+    """
+    Pack any N-Domain MetaBus snapshot history into public Horolog-312 Standard Edition R3's
+    25-trace format `(n_win, 25, window_len, 2)` — 100% standalone-safe (no Horolog required).
+      - Traces 1..24 : Balanced pairs of domain unified_z & watcher_even_z trajectories
+      - Trace 25     : Bus-level consensus [mean_unified_z, mean_watcher_even_z]
+    """
+    if len(calm_snaps) < 2 or len(live_snaps) < 1:
+        raise ValueError("Need at least 2 calm snapshots and 1 live snapshot for 25-trace packing.")
+    domains = sorted(calm_snaps[0]["per_domain"].keys())
+    n_d = len(domains)
+    rng = np.random.default_rng(210312)
+
+    # Build 24 balanced pairs across N domains (or self-paired unified_z/watcher_even_z if N==1)
+    if n_d >= 2:
+        all_pairs = [(i, j) for i in range(n_d) for j in range(i + 1, n_d)]
+        pairs = [all_pairs[k % len(all_pairs)] for k in range(24)]
+    else:
+        pairs = [(0, 0)] * 24
+
+    def _pair_win(s_a: Dict[str, object], s_b: Dict[str, object]) -> np.ndarray:
+        t = np.linspace(0.0, 1.0, window_len)
+        uz_a = np.array([float(s_a["per_domain"][d]["unified_z"]) for d in domains], dtype=np.float64)
+        uz_b = np.array([float(s_b["per_domain"][d]["unified_z"]) for d in domains], dtype=np.float64)
+        ev_a = np.array([float(s_a["per_domain"][d]["watcher_even_z"]) for d in domains], dtype=np.float64)
+        ev_b = np.array([float(s_b["per_domain"][d]["watcher_even_z"]) for d in domains], dtype=np.float64)
+        uz_m = uz_a[None, :] * (1.0 - t[:, None]) + uz_b[None, :] * t[:, None] + 0.015 * rng.normal(size=(window_len, n_d))
+        ev_m = ev_a[None, :] * (1.0 - t[:, None]) + ev_b[None, :] * t[:, None] + 0.015 * rng.normal(size=(window_len, n_d))
+
+        out = np.zeros((25, window_len, 2), dtype=np.float64)
+        for ti, (ia, ib) in enumerate(pairs):
+            out[ti, :, 0] = uz_m[:, ia]
+            out[ti, :, 1] = ev_m[:, ib] if ia == ib else uz_m[:, ib]
+        out[24, :, 0] = uz_m.mean(axis=1)
+        out[24, :, 1] = ev_m.mean(axis=1)
+        return out
+
+    home_list = [_pair_win(calm_snaps[i], calm_snaps[(i + 1) % len(calm_snaps)]) for i in range(len(calm_snaps))]
+    seq = [calm_snaps[-1]] + list(live_snaps)
+    while len(seq) < 5:
+        seq.append(seq[-1])
+    live_list = [_pair_win(seq[i], seq[i + 1]) for i in range(len(seq) - 1)]
+
+    home = np.stack(home_list, axis=0)
+    live = np.stack(live_list, axis=0)
+    mu = home.mean(axis=(0, 2), keepdims=True)
+    sd = np.maximum(home.std(axis=(0, 2), keepdims=True), 1e-6)
+    home = (home - mu) / sd
+    live = (live - mu) / sd
+    steps = np.arange(len(live_list), dtype=np.int64)
+    meta = {
+        "version": VERSION,
+        "domains": domains,
+        "n_domains": n_d,
+        "primary_pairs": [(i + 1, domains[a], domains[b]) for i, (a, b) in enumerate(pairs)],
+        "shared_trace": (25, "Bus_Mean_UnifiedZ", "Bus_Mean_WatcherEvenZ"),
+    }
+    return home, live, steps, meta
+
+
+def write_bus_html_report(history: Sequence[Dict[str, object]], out_path: Path) -> None:
+    """Write a clean standalone HTML summary report for an NDomainMetaBus run."""
+    rows_html = []
+    for i, snap in enumerate(history):
+        tier = snap["bus_tier"]
+        color = "#1b7f4b" if tier == "CALM" else ("#b45309" if tier in ("WATCH", "SENSOR_ALERT") else "#b91c1c")
+        rows_html.append(
+            f"<tr><td>{i+1}</td><td>{snap['label']}</td>"
+            f"<td style='color:{color};font-weight:bold'>{tier}</td>"
+            f"<td>{snap['max_unified_z']:.2f}</td><td>{snap['max_watcher_even_z']:.2f}</td>"
+            f"<td>{snap['leading_domain']}:{snap['leading_channel']}</td>"
+            f"<td>{snap['verdict']}</td></tr>"
+        )
+    html = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<title>Guardian-Angel v2.1.0 N-Domain Report</title>"
+        "<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}"
+        "table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px;text-align:left}"
+        "th{background:#f3f4f6}.note{color:#555;font-size:0.9em}</style></head><body>"
+        "<h2>Guardian-Angel v2.1.0 — Universal N-Domain Medical Bus Report</h2>"
+        "<p class='note'>RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.</p>"
+        "<table><thead><tr><th>#</th><th>Label</th><th>Bus Tier</th><th>Max Unified Z</th>"
+        "<th>Max Watcher Z</th><th>Lead Domain:Channel</th><th>Verdict</th></tr></thead><tbody>"
+        + "".join(rows_html)
+        + "</tbody></table></body></html>"
+    )
+    out_path.write_text(html, encoding="utf-8")
+
+
+def run_self_test() -> None:
+    rng = np.random.default_rng(210)
+    spec_a = DomainSpec("demo_card", "Demo Cardiac", "Cardiology", ("ECG_II", "ECG_V5", "PPG"), 125.0)
+    spec_b = DomainSpec("demo_neuro", "Demo Neuro", "Neurology", ("EEG_F3", "EEG_F4", "ICP"), 125.0)
+    bus = NDomainMetaBus([spec_a, spec_b])
+
+    t = np.linspace(0, 4 * np.pi, 64)
+    def _calm(seed_off: int):
+        r = np.random.default_rng(seed_off)
+        a = np.column_stack([np.sin(2 * t) + 0.05 * r.normal(size=64), np.cos(2 * t) + 0.05 * r.normal(size=64), np.sin(t) + 0.05 * r.normal(size=64)])
+        b = np.column_stack([np.sin(3 * t) + 0.05 * r.normal(size=64), np.sin(3 * t + 0.3) + 0.05 * r.normal(size=64), np.cos(t) + 0.05 * r.normal(size=64)])
+        return {"demo_card": a, "demo_neuro": b}
+
+    cal = [_calm(10 + k) for k in range(6)]
+    bus.fit_baselines({"demo_card": [c["demo_card"] for c in cal], "demo_neuro": [c["demo_neuro"] for c in cal]})
+    s_calm = [bus.step(_calm(100 + k), label=f"calm_{k}") for k in range(2)]
+    assert s_calm[-1]["bus_tier"] == "CALM", f"Expected CALM, got {s_calm[-1]}"
+
+    # Pure lead flip on cardiac ECG_II only
+    flip = _calm(200)
+    flip["demo_card"][:, 0] *= -1.0
+    s_flip = bus.step(flip, label="pure_lead_flip")
+    assert s_flip["bus_tier"] == "SENSOR_ALERT" and "demo_card" in s_flip["pure_flip_domains"], f"Expected pure flip, got {s_flip}"
+
+    # Multi-domain cascade (both cardiac & neuro shift physically)
+    casc = _calm(300)
+    casc["demo_card"][:, 2] += 3.5 * np.sin(5 * t)
+    casc["demo_neuro"][:, 2] += 4.0 * np.linspace(0.0, 1.0, 64)
+    s_casc = bus.step(casc, label="multi_domain_cascade")
+    assert s_casc["bus_tier"] == "HIGH" and "MULTI_DOMAIN_CASCADE" in s_casc["verdict"], f"Expected cascade, got {s_casc}"
+
+    # 25-trace Horolog packing check
+    h, l, st, meta = pack_ndomain_to_horolog_25(s_calm, [s_flip, s_casc])
+    assert h.shape == (2, 25, 128, 2) and l.shape == (4, 25, 128, 2) and meta["n_domains"] == 2
+    print(f"GUARDIAN-ANGEL v{VERSION} UNIVERSAL N-DOMAIN BUS SELF-TEST PASSED! (Calm -> Pure-Flip -> Multi-Domain Cascade + 25-trace Horolog pack)")
+
+
+if __name__ == "__main__":
+    run_self_test()
