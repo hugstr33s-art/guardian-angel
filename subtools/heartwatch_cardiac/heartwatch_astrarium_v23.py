@@ -97,10 +97,6 @@ def _extract_cardiac_raw(r2: dict) -> dict:
 class HeartWatchAstrariumV23:
     """Unified Zero-Preset 7-Sphere (84-Clock) Causal Cardiac Arrhythmia Research Monitor."""
 
-    def to_v4_member_frame(self, window: np.ndarray, seed: int = 0) -> np.ndarray:
-        """Export this organ window as a v4 Helic Edition compliant (12, 7, 128, 2) float64 tensor."""
-        from guardian_angel_v4_helic import to_v4_member_frame as _to_v4
-        return _to_v4(window, modality="cardiac", seed=seed)
 
     @staticmethod
     def safe_rg_factor(fs_hz: float, requested_rg: int = 2) -> int:

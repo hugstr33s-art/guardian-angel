@@ -36,40 +36,6 @@ A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hep
   - **Orthogonal Even/Odd Parity Drift & Real SKAB Fault Detection:** Strictly causal, zero-training ROC-AUC across 4 real SKAB industrial fault files: `valve1/0.csv` (**0.7700**), `valve1/1.csv` (**0.6270**), `valve2/0.csv` (**0.7896**), `other/1.csv` (**1.0000**) — **0.7966 mean ROC-AUC** at **0.41 ms/window**.
 - **Updated Unified Suite & Self-Test Runner (`10/10` Core / `14/14` Full):** Added `--monitor integrity` to `guardian_angel_suite.py` and integrated `guardian_angel_signal_integrity.py --self-test` into `run_all_self_tests.py`.
 
-### Verified 60-Recording Multi-Cohort Hardening (v1.3.1 → v1.3.2, Strictly Causal, Zero Training)
-- **Full 35-File SKAB Industrial Benchmark (`1.32 s` total on laptop CPU):**
-  - Fixed baseline (`--ema-alpha 0.0`): **0.8111 mean / 0.8337 median ROC-AUC** across all **34 real fault files** (`valve1`: `0.7840 / 0.8320`, `valve2`: `0.7578 / 0.7510`, `other`: `0.8574 / 0.8737`).
-  - Alarm-gated slow EMA (`--ema-alpha 0.03`): slashes 2.6-hour `anomaly-free.csv` slow-warm-up false `HIGH` windows from **80.1% (`363/453`) → 0.2% (`1/453`)** (and **0.0%** at `0.06`) while preserving **0.7634 mean / 0.7994 median ROC-AUC** across all 34 fault files.
-- **25-Patient Real PhysioNet BIDMC ICU Cohort (`bidmc_01`–`bidmc_25` Numerics, 8 acute-event vs. 17 stable):**
-  - **Sepsis-Watch v0.1 (`84-Clock AstrariumV2`):** **0.7279 cohort ROC-AUC** with **0 false `HIGH` alerts across all 16 normoxic (`SpO2 >= 94%`) stable ICU patients** (the lone stable `HIGH` occurred on `bidmc_09`, which had persistent `SpO2 = 93%`).
-  - **Bedside `bidmc_02` Fault-Injection Gauntlet (`II, PLETH, RESP, V`):** DC-safe per-window centering lifted streaming single-lead ECG flip detection from `0/10` → **8/10** while dropping clean false `LEAD_INVERSION_ALERT`s from `4/65` → **0/65**, and continuous-channel `LEAD_OFF_FLATLINE` caught **10/10** ECG flatlines with zero false triggers on quantized integer `SpO2`.
-
-## What's New in Guardian-Angel v1.2.0 (Pieces & Groupings Upgrade)
-- **Zero-Friction Engine Auto-Discovery (`guardian_angel_paths.py`):** Automatically locates sealed `AstrariumV2` v2.3.0 / `Watchmaker v9.2` binaries and `Chronostic Astrarium v4` (`helic-field-2`) from `ASTRARIUM_V2_DIR`, `ASTRARIUM_V4_DIR`, local `binaries/`, or sibling repo checkouts — zero manual `PYTHONPATH` required.
-- **Birth-Watch CTG Home-Anchored Fix (`guardian_angel_astrarium_v23.py`):** Upgraded `fit_ctg_baseline()` / `step_ctg_window()` from per-window z-normalization + noisy LOO double-subtraction to Home-Anchored T-even scaling + capped-reference direct Astrarium scaling + `fhr_drift`, eliminating double-baselining attenuation on noisy early-labor baselines.
-- **Heart-Watch `>= 30 Hz` QRS Floor (`safe_ecg_rg_factor`):** Dynamically clamps cardiac `rg_factor` to preserve `>= 30 Hz` per-sphere QRS morphology across standalone and 12-Angel grouping runs.
-- **v4 Helic `helic-field-2` Full Parity & Microvolt Fidelity (`guardian_angel_v4_helic.py`):** Removed hardcoded `1e-3` dither that swamped microvolt (`20 µV`) EEG/ECG signals; delegates flat/binary row conditioning to v4's causal home-scaled `conditioning.py` (`PCG64-4312-v2`, `FLAT_TOL=1e-12`), uses native `field_summary.summarize()` (`schema: helic-field-2`), and adds `V4FieldSeverityTracker` (`CALM / WATCH / ELEVATED / HIGH / CLOSURE_AUDIT_FAIL`).
-- **Upgraded Groupings (`Meta-Supervisor`, `4-Unit Squad`, `12-Angel Council`, `12+1 Binder`):**
-  - **Tier-2 Meta-Supervisor (`420` clocks):** Added cross-organ `tau_coherence` (synchronized negative time-arrow detection across `>= 2` organs) and `.to_v4_member_frame()`.
-  - **NEW `4 + 1` v4 Helic Squad Grouping (`5,712` live clocks):** `guardian_angel_squad_gauntlet.py --v4-helic` mounts all 4 Squad Units (`A=Static, B=Adaptive, C=MultiScale, D=FastGuard`) 1-to-1 onto v4 Helic's 4 tetrahedral Members via `pack_4_squad_to_v4_tetrahedron()`.
-  - **Organ-Agnostic Focal Rescue & Generalized Rebound:** Both 4-Unit Squad and 12-Angel Council now rescue isolated focal events across **all 4 organs** (`Neuro`, `Card`, `Resp`, `Hemo`), and 12-Council generalizes rebound watch to any 2+ coupled organs.
-  - **Spawn-Safe Multiprocessing & Self-Testable 12+1 Binder:** Switched all grouping pools to `spawn` (preventing Linux OpenBLAS fork deadlocks), added `--self-test` to `guardian_angel_12_astrarium_binder.py`, and expanded `run_all_self_tests.py` to support both 9/9 core and `--full` 13/13 suite+groupings verification.
-
-## What's Included in Guardian-Angel v1.2.0 (Astrarium v2.3.0 & v4 Helic Monitors + Watchmaker v9.2 Suite)
-
-| Component | Path | Engine | Focus |
-| :--- | :--- | :--- | :--- |
-| **Unified Suite Launcher (`v1.2.0`)** | `guardian_angel_suite.py` | Full Suite Entrypoint | Single CLI (`--version`, `--list`, `--self-test-all`, `--monitor nicu\|womb\|birth\|night\|heart\|breath\|sepsis\|meta`) |
-| **Hierarchical Meta-Supervisor** | `guardian_angel_meta_supervisor.py` | Tier-2 `AstrariumV2` v2.3.0 (84 Clocks) | Watches all 4 organ monitors simultaneously (420 total clocks) to separate isolated single-organ events from coupled multi-organ cascades |
-| **Perinatal & Neonatal Core (NICU / Womb / Birth-Watch)** | `guardian_angel_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | NICU 19-ch EEG, Womb-Arrhythmia 5-ch Fetal ECG, Birth-Watch Intrapartum CTG + EDF/CSV/NPY CLI, Home-Anchored Scaling, unified zero-preset tiers & offline HTML dashboard |
-| **Night-Watch v0.4 (Pediatric EEG)** | `subtools/nightwatch_pediatric/nightwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | 7-lobe 10-20 pediatric EEG focal localization (`+X/-X/+Y/-Y/Core`), Common-Mode Rejection, unified tiers, EDF/CSV/NPY streaming & HTML export |
-| **Heart-Watch v0.2 (Cardiac ECG)** | `subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Zero-lag-skew 7-Sphere cardiac ECG filterbank, LOO sinus calibration, unified tiers (`fa_drop`, `fleet_R`, `-E/S`) & Core-only artifact gating |
-| **Breath-Watch v0.1 (Respiratory & Apnea)** | `subtools/breathwatch_apnea/breathwatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Home-Anchored Airflow/Effort/SpO2 7-Sphere coupling for obstructive apnea paradox, Cheyne-Stokes periodic breathing & desaturation trajectories |
-| **Signal Integrity & Signed-Symmetry (`v1.3`)** | `guardian_angel_signal_integrity.py` | Pure-NumPy Standalone (0.41 ms/win) | 0 dB RMS $\mathbb{Z}_2 \times \mathbb{Z}_2$ separation, exact 1-ch/multi-ch/combo $S \cdot x(-t)$ lead-flip alerts, crash-free 16–128w early warning & offline HTML report |
-| **Sepsis-Watch v0.1 (ICU Multi-Vital)** | `subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py` | Sealed `AstrariumV2` v2.3.0 (84 Clocks) | Home-Anchored 7-Sphere multi-organ hemodynamic coupling (`HR`, `MAP`, `RR`, `SpO2`, `Temp`) identifying baroreflex/shock, hypoxic, or febrile uncoupling |
-| **Classic Open-Source Subtools (`v0.4`)** | `subtools/guardian_angel_open_source/`, `nightwatch_pediatric/`, `heartwatch_cardiac/` | Watchmaker v9.2 | Open-source rolling labor trajectory, multi-clone falsification, Pass 330 14-child HTML report & classic Face 8 O(1) baselines |
-| **Verification & Whole-vs-Parts Suite** | `run_all_self_tests.py`, `benchmark_full_suite_vs_parts.py` | Full Suite (9/9) | One-command live verification of all 9 monitors + zero-cross-talk integrated suite benchmark |
-| **Sealed Astrarium v2.3.0 Binaries** | `binaries/linux-py311/`, `binaries/windows-py312/` | Nuitka native C extensions | Out-of-the-box Linux py311 `.so` & Windows py312 `.pyd` (zero raw core source) |
 
 ## Unified Zero-Preset Severity Readout
 Birth-Watch (CTG), Night-Watch v0.4 (EEG), Heart-Watch v0.2 (ECG), Breath-Watch v0.1 (Respiratory), and Sepsis-Watch v0.1 (ICU Multi-Vital) all report **all severity tiers simultaneously** on every frame using unbiased Leave-One-Out (LOO) baseline calibration—no preset switching required:
@@ -136,17 +102,3 @@ python guardian_angel_suite.py --monitor meta   --self-test
 
 ## Chronostic Astrarium v4 — Helic Edition Compliance (`12 + 1` Regular Grouping)
 
-Guardian-Angel v1.2.0 is **[Chronostic Astrarium v4 — Helic Edition (`4.0.0rc1`)](https://github.com/hugstr33s-art/chronostic-astrarium-v4) compliant** while preserving 100% backward compatibility with Stock `AstrariumV2` v2.3.0:
-
-- **Tier-1 Organ Adapters:** Every Tier-1 organ monitor (`Night-Watch`, `Heart-Watch`, `Breath-Watch`, `Sepsis-Watch`, and `GuardianAngelAstrariumV23`) exposes `.to_v4_member_frame(window, seed=0)` returning a dense, finite, zero-variance-guarded `(12, 7, 128, 2)` float64 vertex-seat tensor.
-- **`12 + 1` v4 Helic Regular Grouping (`9,072` live clocks):** `guardian_angel_12_astrarium_binder.py --v4-helic` mounts the 12 complete Guardian Angels (`5,040` clocks) into 1 Chronostic Astrarium v4 Helic Edition (`4,032` clocks) with exact 1-to-1 geometry: **4 Members** (`A=Static`, `B=Adaptive`, `C=Hybrid`, `D=Asym Apex`) × **12 Vertices** (`3 Angels × 4 Organs`) × **7 Seats**.
-- **Full-Field Decoder & Unintended-Artifact Auditor (`guardian_angel_v4_helic.py` / `--monitor v4-helic`):** Runs in a fresh isolated subprocess (`run_v4_helic_isolated`) to honor v4's strict interpreter-isolation guard, decodes `inner_motion.turn_deg`, `velocity_vs_prev.fa_mean`, `by_separation`, 512-angle 5-neighbor chiral wave asymmetry `|+1 - -1|` & quadrupole `(+2 + -2)`, 6 tetrahedral `contact_ends` (`AB..AD`), and **pole-safe normalized spin** (`||oriented_area_xyz|| / sum(unmerged_magnitude)`), while explicitly auditing `DIPOLE_CANCELLATION_POLE`, `INVERSE_PAIR_POLE`, and `indirect_D` closure residuals.
-- **External v4 Engine Setup:** Clone **[Chronostic Astrarium v4 — Helic Edition](https://github.com/hugstr33s-art/chronostic-astrarium-v4)** and set `ASTRARIUM_V4_DIR=/path/to/chronostic-astrarium-v4` (or place the cloned repo alongside `guardian-angel`).
-
-### Verified v4 Helic Edition Benchmarks (Strictly Causal, Zero Training, Linux CPU)
-- **`12 + 1` v4 Helic (`9,072` live clocks) on Real PhysioNet `BIDMC_04` (silent `92%` desaturation):** `LIVE_0 -> LIVE_1` ramped `chiral_D: 0.0099 -> 0.0149`, doubled `quad_D: 0.0589 -> 0.1183`, increased `norm_spin[D]: 0.029 -> 0.048`, and flipped `A/B` `vel_fa` negative (`-0.33 / -0.50`) with `indirect_D_err = 9.3e-15` (`414.9 s`).
-- **Real Industrial SKAB Benchmark (`4,032` live clocks, `A=Vibration, B=Electrical, C=Thermal, D=Hydraulic Apex`):**
-  - `anomaly-free`: `peak336` stayed `< 10.0` (`4.11 -> 9.93`), `D turn <= 37.9°`, `chiral_D = 0.0018 -> 0.0038`.
-  - `valve1/0.csv` (outlet valve fault): `peak336` jumped to `11.30 @ D/V04/+Z`, `D turn` surged to `69.2°` (`2.4×` normal), `D vel_fa = -0.67` at onset.
-  - `valve2/0.csv` (inlet valve fault): `peak336 = 10.82 @ C/V07/+Y`, `D turn = 40.4°`, `chiral_D` jumped `23×` (`0.0010 -> 0.0230`).
-  - `other/1.csv` (rotor/cavitation fault): `peak336` jumped `3.3×` to `15.51 @ D/V04/-Y` and `chiral_D` jumped `10.3×` (`0.0018 -> 0.0186`) at onset.

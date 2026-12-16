@@ -123,11 +123,6 @@ class GuardianAngelMetaSupervisor:
         per-organ raw-waveform lead flips / flatlines in < 1 ms.
     """
 
-    @staticmethod
-    def to_v4_member_frame(hist: dict, seed: int = 0) -> np.ndarray:
-        """Export Tier-2 Meta-Supervisor telemetry history as a v4 Helic (12, 7, 128, 2) member tensor."""
-        from guardian_angel_v4_helic import to_v4_member_frame as _to_v4
-        return _to_v4(_uz_matrix(hist), modality="generic", seed=seed)
 
     def __init__(self, fast_window: int = 32, ema_alpha: float = 0.0):
         self.meta_v2 = AstrariumV2()

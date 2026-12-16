@@ -286,10 +286,9 @@ def run_bidmc_5124_clock_benchmark():
         "+Y": "Hybrid-Family", "-Y": "Asym-Family", "+Z": "Time-Arrow-Sync", "-Z": "Cross-Family-Spread",
     }
 
-    use_v4_helic = "--v4-helic" in sys.argv[1:]
     use_horolog = "--horolog" in sys.argv[1:]
     is_self_test = "--self-test" in sys.argv[1:]
-    raw_pids = [a for a in sys.argv[1:] if a not in ("--v4-helic", "--horolog", "--self-test")]
+    raw_pids = [a for a in sys.argv[1:] if a not in ("--horolog", "--self-test")]
 
     def _gen_synthetic_icu_cohort(case_id: str):
         from guardian_angel_squad_gauntlet import gen_organ_frame
@@ -436,27 +435,6 @@ def run_bidmc_5124_clock_benchmark():
                   f"leader={seat_to_family.get(wr['leader'], wr['leader'])} [{wr['leader']}]){mark}", flush=True)
         print(f"  Peak Stock v2.3 Verdict: {peak['verdict']}", flush=True)
 
-        if use_v4_helic:
-            from guardian_angel_v4_helic import run_v4_helic_isolated, pack_12_angels_to_v4_tetrahedron
-            v4_home = np.stack([
-                pack_12_angels_to_v4_tetrahedron([calm_snaps[i], calm_snaps[(i + 1) % 3]], ANGELS_12, seed=i)
-                for i in range(3)
-            ], axis=0)
-            v4_live = [pack_12_angels_to_v4_tetrahedron(w_seq, ANGELS_12, seed=w_seed) for _, w_seq, _, w_seed in live_pairs]
-            v4_res = run_v4_helic_isolated(v4_home, v4_live)
-            print("  [12 + 1 v4 HELIC EDITION TETRAHEDRAL BINDER — 9,072 LIVE CLOCKS]:", flush=True)
-            for (w_lbl, _, _, _), vr in zip(live_pairs, v4_res):
-                turn_s = [round(v, 2) if v is not None else None for v in vr["mean_turn_deg"]]
-                vel_s = [round(v, 2) if v is not None else None for v in vr["vel_fa"]]
-                print(
-                    f"    v4 [{w_lbl}] tier={vr.get('v4_tier','?'):<8s} uz={vr.get('v4_unified_z',0.0):5.2f} "
-                    f"| peak336={vr.get('peak_336_val',0.0):5.2f}@{vr.get('peak_336_loc','?')} "
-                    f"| norm_spin={np.round(vr['norm_spin'], 3)} | chiral_D={vr['chiral_wave'][3]:.4f} "
-                    f"| quad_D={vr['quad_wave'][3]:.4f} | ind_D_err={vr['indirect_D_err']:.1e}",
-                    flush=True,
-                )
-                if vr["artifacts"]:
-                    print(f"      Artifact audit: {vr['artifacts']}", flush=True)
         if use_horolog:
             from guardian_angel_horolog_bridge import locate_public_horolog_cli, pack_12_angels_to_horolog_25
             h_home, h_live, h_steps, h_meta = pack_12_angels_to_horolog_25(calm_snaps, live_snaps, ANGELS_12)

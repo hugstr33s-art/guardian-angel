@@ -294,29 +294,6 @@ def run_gauntlet():
         team = collaborative_team_arbiter(res_map)
         print(f"  >> COLLABORATIVE TEAM VERDICT: {team['verdict']} (T2 votes={team['t2_votes']}/4, mean_T2={team['mean_t2_uz']:.2f})\n")
 
-    if "--v4-helic" in sys.argv[1:]:
-        from guardian_angel_v4_helic import pack_4_squad_to_v4_tetrahedron, run_v4_helic_isolated
-        stage_maps = [{nm: unit_outputs[nm][sname] for nm, _ in team_specs} for sname, _ in stage_batches]
-        v4_home = np.stack([
-            pack_4_squad_to_v4_tetrahedron([stage_maps[0], stage_maps[1]], seed=0),
-            pack_4_squad_to_v4_tetrahedron([stage_maps[0], stage_maps[0]], seed=1),
-        ], axis=0)
-        v4_live = [
-            pack_4_squad_to_v4_tetrahedron([stage_maps[i - 1], stage_maps[i]], seed=10 + i)
-            for i in range(2, len(stage_maps))
-        ]
-        v4_res = run_v4_helic_isolated(v4_home, v4_live)
-        print("\n=== 4 + 1 v4 HELIC EDITION TETRAHEDRAL SQUAD (5,712 LIVE CLOCKS) ===")
-        for (sname, _), vr in zip(stage_batches[2:], v4_res):
-            print(
-                f"  v4 [{sname:<17s}] tier={vr['v4_tier']:<8s} uz={vr['v4_unified_z']:5.2f} "
-                f"| peak336={vr['peak_336_val']:5.2f}@{vr['peak_336_loc']} "
-                f"| chiral_D={vr['chiral_wave'][3]:.4f} | ind_D_err={vr['indirect_D_err']:.1e}",
-                flush=True,
-            )
-
-    print(f"4-UNIT COLLABORATIVE TEAM GAUNTLET COMPLETED in {time.time() - t0:.1f}s")
-
 
 if __name__ == "__main__":
     run_gauntlet()

@@ -102,10 +102,6 @@ def _extract_resp_raw(r2: dict) -> dict:
 class BreathWatchAstrariumV23:
     """Unified Zero-Preset 7-Sphere (84-Clock) Causal Respiratory & Apnea Research Monitor."""
 
-    def to_v4_member_frame(self, window: np.ndarray, seed: int = 0) -> np.ndarray:
-        """Export this organ window as a v4 Helic Edition compliant (12, 7, 128, 2) float64 tensor."""
-        from guardian_angel_v4_helic import to_v4_member_frame as _to_v4
-        return _to_v4(window, modality="respiratory", seed=seed)
 
     def __init__(self, rg_factor: int = 1):
         self.rg_factor = int(rg_factor)

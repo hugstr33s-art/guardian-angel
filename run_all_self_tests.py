@@ -2,7 +2,7 @@
 """
 Unified Self-Test Runner for the Guardian-Angel v2.0.0 Research Suite.
   - Default: 11/11 Core Monitors (all Astrarium v2.3.0 84-Clock + Signal Integrity v1.3 + Meta-Supervisor + Watchmaker v9.2 subtools)
-  - `--full`: 15/15 Complete Suite + Groupings (adds v4 Helic helic-field-2, 4-Unit Squad, 12-Angel Council, 12+1 Binder)
+  - `--full`: 14/14 Complete Suite + Groupings (adds 4-Unit Squad, 12-Angel Council, 12+1 Binder)
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
@@ -30,7 +30,6 @@ CORE_TESTS = [
 ]
 
 GROUPING_TESTS = [
-    ("v4 Helic Edition (helic-field-2) Compliance & Field Decoder", ["guardian_angel_v4_helic.py", "--self-test"]),
     ("4-Unit Collaborative Squad Gauntlet (1,680 Clocks)",          ["guardian_angel_squad_gauntlet.py"]),
     ("12-Angel Collaborative Council (5,040 Clocks)",               ["guardian_angel_12_council.py"]),
     ("3-Tier 12+1 Astrarium Binder Self-Test (5,124 Clocks)",       ["guardian_angel_12_astrarium_binder.py", "--self-test"]),

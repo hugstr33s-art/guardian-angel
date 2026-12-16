@@ -3,7 +3,6 @@
 Shared engine, binary, and subtool path auto-discovery for Guardian-Angel v1.6.0.
 
 Automatically locates sealed Chronostic Astrarium v2.3.0-final (`astrarium_v2`, `watchmaker_v92_core`),
-Chronostic Astrarium v4.0.0-final — Helic Edition (`gears`, `members`, `field_summary`, `conditioning`),
 and Watchmaker v9.2 Final Release from:
   1. Environment variables (`ASTRARIUM_V4_DIR`, `ASTRARIUM_V2_DIR`, `WATCHMAKER_V92_DIR`),
   2. Official compiled Final Release bundles (`runtime/linux.bin` or `runtime/windows.bin`),
@@ -80,7 +79,6 @@ def ensure_engine_paths() -> None:
 
     for base in (ROOT.parent, ROOT.parent.parent, Path.home()):
         for name in (
-            "chronostic-astrarium-v4",
             "Astrarium-4-Helic-Final",
             "Chronostic-Astrarium-v4-Helic-Edition-Linux-CPU",
             "chronostic-astrarium-v2",
