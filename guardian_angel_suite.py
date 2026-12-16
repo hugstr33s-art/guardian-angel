@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "3.0.0"
-ENGINE_VERSION = "3.0.0-final"
+VERSION = "3.1.0"
+ENGINE_VERSION = "3.1.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -71,7 +71,7 @@ MONITORS = {
     "birth-guardian":   ("BirthGuardian v2.8: Zero-Training Labor CTG (CTU-UHB 0.7587 Severe AUC)", ["guardian_angel_pediatric_core.py", "--mode", "birth"]),
     "icu-guardian":     ("ICUHypoxiaGuardian v2.8: Normoxic-Anchor ICU (BIDMC 0.9767 Hypoxia AUC)", ["guardian_angel_pediatric_core.py", "--mode", "icu"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
-    "army":             ("Guardian-Angel Army (132 Divisions / 776 Ch + 7 Horolog Generals / 2,184 Connections)",         ["guardian_angel_army.py"]),
+    "army":             ("Guardian-Angel Legion (300 Divisions / 1,784 Ch + 13 Horolog Generals / 4,056 Connections)",    ["guardian_angel_army.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
     "integrity":        ("Signal Integrity v2.6 (Dual-Layer + NaN-Dropout + Velocity-Gated EMA) (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
@@ -80,6 +80,7 @@ MONITORS = {
     "human-ai-safety":  ("All 12 Human Public-Health, Extreme-Env & AI Safety Divisions Self-Test",    ["guardian_angel_human_ai_safety.py"]),
     "child-safety":     ("All 17 Pediatric, Maternal & Child-Community Divisions Self-Test",           ["guardian_angel_child_life_safety.py"]),
     "expanded-corps":   ("All 72 Expanded Multi-Theater Life-Safety Divisions Self-Test",              ["guardian_angel_expanded_corps.py"]),
+    "legion":           ("All 168 Legion Multi-Theater Life-Safety Divisions Self-Test (300 Total)",      ["guardian_angel_legion.py"]),
     "meta":             ("Tier-2 Hierarchical Meta-Supervisor (420 Clocks + tau_coherence)",        ["guardian_angel_meta_supervisor.py"]),
     "squad":            ("4-Unit Collaborative Squad (1,680 Clocks)",                               ["guardian_angel_squad_gauntlet.py"]),
     "council":          ("12-Angel Collaborative Council (5,040 Clocks, Organ-Agnostic)",           ["guardian_angel_12_council.py"]),
@@ -90,17 +91,17 @@ MONITORS = {
 
 def main():
     ap = argparse.ArgumentParser(
-        description=f"Guardian-Angel v{VERSION} — Pediatric Core + 132-Division, 7-Horolog Army + 1 Horolog General"
+        description=f"Guardian-Angel v{VERSION} — Pediatric Core + 300-Division, 13-Horolog Legion + 1 Horolog General"
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
     ap.add_argument("--list", action="store_true", help="List all pediatric core monitors, 43 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (10/10, zero external repos required)")
+    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (13/13, zero external repos required)")
     ap.add_argument("--self-test-full", action="store_true", help="Run full 20/20 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (Pediatric Core + 132-Division, 7-Horolog Army: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-File + Optional Horolog-312 General)")
+        print(f"Guardian-Angel v{VERSION} (Pediatric Core + 300-Division, 13-Horolog Legion: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-File + Optional Horolog-312 General)")
         return
 
     if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):

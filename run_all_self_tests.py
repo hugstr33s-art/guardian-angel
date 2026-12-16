@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Unified Self-Test Runner for the Guardian-Angel v3.0.0 Research Suite.
-  - Default (`--self-test-all`): Runs all 12/12 100% standalone pure-NumPy core tests
+Unified Self-Test Runner for the Guardian-Angel v3.1.0 Research Suite.
+  - Default (`--self-test-all`): Runs all 13/13 100% standalone pure-NumPy core tests
     (zero external repos required), plus any optional Astrarium v2.3 / Watchmaker v9.2
     tests if those sibling repos are present.
   - `--full`: Also includes optional 4-Unit Squad, 12-Angel Council, and 12+1 Binder groupings.
@@ -26,7 +26,8 @@ STANDALONE_TESTS = [
     ("Human Public-Health, Extreme-Env & AI Safety Divisions (12 domains)", ["guardian_angel_human_ai_safety.py", "--self-test"]),
     ("Pediatric, Maternal & Child-Community Divisions (17 domains)",        ["guardian_angel_child_life_safety.py", "--self-test"]),
     ("Expanded Multi-Theater Life-Safety Corps (72 domains)",               ["guardian_angel_expanded_corps.py", "--self-test"]),
-    ("Guardian-Angel Army (132 Divisions / 776 Ch + 7 Horolog Generals)",   ["guardian_angel_army.py", "--self-test", "--general"]),
+    ("300-Division Guardian-Angel Legion (+168 domains)",                   ["guardian_angel_legion.py", "--self-test"]),
+    ("Guardian-Angel Legion (300 Div / 1,784 Ch + 13 Horolog Generals)",    ["guardian_angel_army.py", "--self-test", "--general"]),
     ("Vectorized High-Density Angel Fleet (1,000+ units / 6,000+ ch)",      ["guardian_angel_vector_fleet.py", "--self-test"]),
     ("Pediatric & Critical-Care Core v2.8 (BirthGuardian + ICUHypoxia)",    ["guardian_angel_pediatric_core.py", "--self-test"]),
     ("Optional Public Horolog-312 Bridge (Standalone-Safe)",                ["guardian_angel_horolog_bridge.py", "--self-test"]),
@@ -60,7 +61,7 @@ def _has_astrarium_v2() -> bool:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Guardian-Angel v3.0.0 Suite Self-Test Runner")
+    ap = argparse.ArgumentParser(description="Guardian-Angel v3.1.0 Suite Self-Test Runner")
     ap.add_argument("--full", action="store_true", help="Include optional Astrarium/Watchmaker groupings if installed")
     args = ap.parse_args()
 
@@ -101,7 +102,7 @@ def main():
             "skipped optional engine tests (Guardian-Angel standalone core is 100% self-contained).",
             flush=True,
         )
-    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.0.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
+    print(f"\n=== ALL {passed}/{len(tests)} GUARDIAN-ANGEL v3.1.0 SELF-TESTS PASSED in {time.time() - t_all:.2f}s ===", flush=True)
 
 
 if __name__ == "__main__":

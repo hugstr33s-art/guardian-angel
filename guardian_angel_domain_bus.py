@@ -135,6 +135,19 @@ DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] =
     "brake_psi": (60.0, None),
     "cohb_pct": (None, 10.0),
     "rso2_brain": (50.0, None),
+    # v3.1.0 300-Division Legion Critical Clinical, Chemical & Cold-Chain Bounds:
+    "so2_ppm": (None, 5.0),
+    "no2_ppm": (None, 5.0),
+    "hcn_ppm": (None, 4.7),
+    "cl_gas_ppm": (None, 1.0),
+    "o3_ppb": (None, 120.0),
+    "lactate_mmol": (None, 4.0),
+    "k_meql": (2.8, 6.0),
+    "ph_arterial": (7.20, 7.60),
+    "bili_mgdl": (None, 20.0),
+    "pip_cmh2o": (None, 35.0),
+    "hb_gdl": (7.0, None),
+    "ult_temp_c": (-90.0, -60.0),
 }
 
 

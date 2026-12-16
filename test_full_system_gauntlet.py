@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v3.0.0 — Brutal Full-System Red-Team & Integration Gauntlet.
+Guardian-Angel v3.1.0 — Brutal Full-System Red-Team & Integration Gauntlet.
 
 Tests EVERY layer end-to-end with zero shortcuts:
-  1. All 125 Registered Plug-in Divisions x 7 Hostile Scenarios (875 live division tests)
+  1. All 293 Registered Plug-in Divisions x 7 Hostile Scenarios (2,051 live division tests)
   2. Every single entry in DEFAULT_LIFE_SAFETY_BOUNDS (safe, low breach, high breach,
      pinned-flat lethal breach, startup breach — 150+ assertions)
   3. End-to-end CLI subprocess tests across CSV/TSV/NPY/EDF/WFDB + --html-report + --prior-envelope
@@ -46,6 +46,7 @@ from guardian_angel_pediatric_core import (
 from guardian_angel_sensor_domains import SENSOR_DIVISIONS
 from guardian_angel_child_life_safety import CHILD_LIFE_SAFETY_DIVISIONS
 from guardian_angel_expanded_corps import EXPANDED_CORPS_DIVISIONS
+from guardian_angel_legion import LEGION_DIVISIONS
 from guardian_angel_army import MultiHorologCommand
 from guardian_angel_vector_fleet import VectorizedAngelFleet
 
@@ -53,13 +54,14 @@ ROOT = Path(__file__).resolve().parent
 
 
 def suite_1_all_divisions_hostile() -> int:
-    """252 live hostile tests across all 36 registered plug-in divisions."""
+    """2,051 live hostile tests across all 293 registered plug-in divisions."""
     all_specs = {}
     all_specs.update(MEDICAL_SPECIALTIES)
     all_specs.update(SENSOR_DIVISIONS)
     all_specs.update(HUMAN_AI_SAFETY_DIVISIONS)
     all_specs.update(CHILD_LIFE_SAFETY_DIVISIONS)
     all_specs.update(EXPANDED_CORPS_DIVISIONS)
+    all_specs.update(LEGION_DIVISIONS)
     rng = np.random.default_rng(1001)
     t = np.linspace(0, 4 * np.pi, 64)
     count = 0
@@ -332,7 +334,7 @@ def suite_7_real_ctu_streaming_step() -> int:
 def main() -> None:
     t0 = time.perf_counter()
     c1 = suite_1_all_divisions_hostile()
-    print(f"[PASS] Suite 1: All 125 Plug-in Divisions x 7 Hostile Scenarios ({c1} assertions)")
+    print(f"[PASS] Suite 1: All 293 Plug-in Divisions x 7 Hostile Scenarios ({c1} assertions)")
     c2 = suite_2_every_hard_safety_bound()
     print(f"[PASS] Suite 2: Every DEFAULT_LIFE_SAFETY_BOUNDS Key ({c2} assertions — safe, low, high, pinned-flat, startup)")
     c3 = suite_3_cli_subprocess_e2e()
