@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Unified Self-Test Runner for the Guardian-Angel v2.0.0 Research Suite.
-  - Default: 11/11 Core Monitors (all Astrarium v2.3.0 84-Clock + Signal Integrity v1.3 + Meta-Supervisor + Watchmaker v9.2 subtools)
-  - `--full`: 14/14 Complete Suite + Groupings (adds 4-Unit Squad, 12-Angel Council, 12+1 Binder)
+  - Default: 13/13 Core Monitors (all Astrarium v2.3.0 84-Clock + Signal Integrity v1.3 + Meta-Supervisor + Watchmaker v9.2 subtools)
+  - `--full`: 16/16 Complete Suite + Groupings (adds 4-Unit Squad, 12-Angel Council, 12+1 Binder)
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.
 """
@@ -27,6 +27,8 @@ CORE_TESTS = [
     ("Night-Watch Classic v0.3 (Watchmaker v9.2)",                 ["subtools/nightwatch_pediatric/watchmaker_nightwatch_v03.py", "--self-test"]),
     ("Heart-Watch Classic v0.1 (Watchmaker v9.2)",                 ["subtools/heartwatch_cardiac/watchmaker_heartwatch_v01.py", "--self-test"]),
     ("Optional Public Horolog-312 Bridge (Standalone-Safe)",        ["guardian_angel_horolog_bridge.py", "--self-test"]),
+    ("Universal Pluggable N-Domain Medical Bus", ["guardian_angel_domain_bus.py"]),
+    ("Expanded 10-Specialty Medical Suite (17 total domains)", ["guardian_angel_medical_specialties.py", "--self-test"]),
 ]
 
 GROUPING_TESTS = [
@@ -38,7 +40,7 @@ GROUPING_TESTS = [
 
 def main():
     ap = argparse.ArgumentParser(description="Guardian-Angel v2.0.0 Suite Self-Test Runner")
-    ap.add_argument("--full", action="store_true", help="Include v4 Helic, 4-Unit Squad, 12-Council, and 12+1 Binder (14/14)")
+    ap.add_argument("--full", action="store_true", help="Include v4 Helic, 4-Unit Squad, 12-Council, and 12+1 Binder (16/16)")
     args = ap.parse_args()
 
     tests = CORE_TESTS + (GROUPING_TESTS if args.full else [])

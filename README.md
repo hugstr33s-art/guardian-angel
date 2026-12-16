@@ -6,6 +6,11 @@ A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hep
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
 
+### What's New in v2.1.0 — Universal Pluggable N-Domain Bus & 17 Medical Specialties
+- **Universal N-Domain Medical Bus (`guardian_angel_domain_bus.py`):** 100% standalone pure-NumPy architecture that dynamically binds any number of medical domains simultaneously, separating pure sensor/lead swaps (`PURE_POLARITY_FLIP`) from real focal shifts and multi-domain cascades (`MULTI_DOMAIN_CASCADE`), with built-in HTML reporting and optional 25-trace export to public [Horolog-312 Standard Edition R3](https://github.com/hugstr33s-art/horolog-312).
+- **10 New Medical Specialties (`guardian_angel_medical_specialties.py`, 17 total):** Adds `or-watch` (Anesthesia/OR), `neuro-icu` (Stroke/TBI Autoregulation), `maternal-watch` (Coupled Maternal-Fetal/Preeclampsia), `sleep-watch` (Polysomnography/Apnea), `dialysis-watch` (Intradialytic Hypotension), `epilepsy-watch` (Wearable SUDEP), `gait-watch` (Parkinson's FoG/Rehab), `trauma-watch` (ER Hemorrhagic Shock), `onco-cardio` (Cardiotoxicity/Infusion), and `metabolic-watch` (Glycemic/Autonomic Hypoglycemia).
+- **Backward Compatibility Floor:** Strictly backward-compatible from Guardian-Angel v2.0.0 and Horolog-312 onward.
+
 ## What's New in Guardian-Angel v2.0.0 (Dual-Layer Standalone Guts + Optional Public Horolog-312 Bridge)
 - **Upgraded Dual-Layer Guts (`guardian_angel_signal_integrity.py` v2.0.0 — 100% Pure-NumPy Standalone):**
   - Combines **Layer 1 (Primary Signed $\mathbb{Z}_2 \times \mathbb{Z}_2$ + Per-Channel Sign Solver)** with **Layer 2 (Polarity-Even Rolling-Memory Watcher: `watcher_even_z`, `watcher_projected_drift`)** — strictly invariant to pure polarity inversions ($x \to -x$) while firing on real physical regime changes.
