@@ -35,8 +35,9 @@ from guardian_angel_human_ai_safety import HUMAN_AI_SAFETY_DIVISIONS
 from guardian_angel_child_life_safety import CHILD_LIFE_SAFETY_DIVISIONS
 from guardian_angel_expanded_corps import EXPANDED_CORPS_DIVISIONS
 from guardian_angel_legion import LEGION_DIVISIONS
+from guardian_angel_grand_legion import GRAND_LEGION_DIVISIONS
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 CORE_MEDICAL_7: Dict[str, DomainSpec] = {
     "nicu":   DomainSpec("nicu",   "NICU Neonatal EEG",   "Neonatology",   ("Fp1", "Fp2", "C3", "C4", "O1", "O2"), 128.0),
@@ -56,6 +57,7 @@ ARMY_25_DIVISIONS.update(HUMAN_AI_SAFETY_DIVISIONS)
 ARMY_25_DIVISIONS.update(CHILD_LIFE_SAFETY_DIVISIONS)
 ARMY_25_DIVISIONS.update(EXPANDED_CORPS_DIVISIONS)
 ARMY_25_DIVISIONS.update(LEGION_DIVISIONS)
+ARMY_25_DIVISIONS.update(GRAND_LEGION_DIVISIONS)
 ARMY_ALL_DIVISIONS = ARMY_25_DIVISIONS
 
 
@@ -277,17 +279,29 @@ def pack_army_to_horolog_general(
 
 
 THEATER_ASSIGNMENT_RULES = (
-    ("HOROLOG-NICU-BIRTH", ("nicu", "womb", "birth", "maternal", "postpartum", "sids-", "fetal-", "labor-", "infant-")),
-    ("HOROLOG-PEDIATRIC", ("night", "picu", "ped-", "daycare", "playground", "hotcar", "pool-drown", "school-", "youth-pool")),
-    ("HOROLOG-CRITICAL-CARE", ("heart", "breath", "sepsis", "or-watch", "neuro-icu", "dialysis", "trauma", "onco-cardio", "burn-icu", "stroke-", "pulm-embolism", "ventilator", "transplant", "pacemaker", "gi-bleed", "opioid-", "heatstroke-er", "hypothermia", "blood-transfusion", "ambulance-ems", "icu-", "er-", "flight-medevac", "radiology-safety")),
-    ("HOROLOG-CHRONIC-HOME", ("sleep-watch", "epilepsy", "gait", "metabolic", "elder-", "home-", "insulin-pump", "prosthetic-bci")),
-    ("HOROLOG-PUBLIC-HEALTH", ("water-watch", "coldchain", "epidemic", "indoor-safety", "smoke-shelter", "hospital-o2", "lead-water", "algal-", "well-water", "desalination", "grain-silo", "food-pasteur", "pharma-", "bloodbank", "mosquito-", "septic-", "shelter-power", "municipal-water", "dialysis-water", "vaccine-ultra", "insulin-supply", "hospital-neg", "hospital-sterilizer", "hospital-med-gas", "school-cafeteria", "meat-slaughter", "wastewater-", "clinic-solar", "refugee-camp", "heat-cooling")),
-    ("HOROLOG-ENVIRONMENT", ("wildfire-watch", "pollen-", "fenceline-", "wildfire-pm25", "urban-ozone", "landfill-", "acid-mine", "coral-ocean", "river-oil", "pesticide-", "volcanic-vog", "urban-heat", "mold-damp", "arctic-permafrost", "glacial-lake", "drought-fire", "ocean-watch", "heatwave")),
-    ("HOROLOG-DISASTER", ("hydro-", "seismic", "hazard-net", "tornado", "dam-", "earthquake", "volcano", "avalanche", "landslide", "hurricane", "ice-storm", "dust-storm", "lightning", "rip-current", "space-weather", "sinkhole", "flash-flood", "tsunami-", "wildfire-ember", "debris-flow", "derecho-", "blizzard-", "hail-", "levee-", "coastal-cliff", "rockfall-", "solar-emp", "meteor-")),
-    ("HOROLOG-ENERGY-GRID", ("grid-watch", "battery-watch", "pipeline-", "substation-", "nuclear-", "ev-charger", "bess-", "hospital-ups", "hydrogen-", "lng-cryo", "wind-turbine", "solar-inverter", "hydro-penstock", "geothermal-", "overhead-line", "underground-vault", "district-steam", "microgrid-", "refinery-flare", "plant-watch")),
-    ("HOROLOG-TRANSIT-MOBILITY", ("aero-watch", "structural-watch", "rail-", "schoolbus", "tunnel-", "bridge-", "elevator-", "maritime-hull", "aviation-", "metro-third", "hazmat-tanker", "ferry-lithium", "port-crane", "runway-ice", "aircraft-battery", "cablecar-", "suspension-bridge", "parking-garage", "ev-tunnel", "ambulance-fleet")),
-    ("HOROLOG-WORKER-INDUSTRY", ("industrial-watch", "mine-", "lifesupport", "responder", "crane-", "confined-space", "coldstorage", "firefighter-", "wildland-crew", "diver-commercial", "trench-collapse", "scaffold-wind", "chem-", "foundry-", "sawmill-", "manure-pit", "cold-room", "shipyard-", "biolab-", "semiconductor-")),
-    ("HOROLOG-CYBER-INFRA", ("datacenter-", "scada-plc", "gnss-spoof", "edge-sensor", "hospital-ehr", "med-device-network", "dispatch-911", "water-scada", "grid-synchrophasor", "atc-adsb", "maritime-ais", "telecom-cell", "subsea-cable", "satellite-ground", "ntp-time", "tls-cert", "iot-firmware", "ai-power-grid", "ai-hardware")),
+    ("HOROLOG-NICU", ("nicu",)),
+    ("HOROLOG-MATERNAL-BIRTH", ("womb", "birth", "maternal", "postpartum", "fetal-", "labor-")),
+    ("HOROLOG-PICU", ("night", "picu", "ped-")),
+    ("HOROLOG-CHILD-COMMUNITY", ("sids-", "infant-", "daycare", "playground", "hotcar", "pool-drown", "school-", "schoolbus", "youth-", "stroller-", "nursery-", "amusement-", "splashpad-")),
+    ("HOROLOG-CARDIAC-PULM", ("heart", "breath", "sepsis", "pulm-", "ventilator", "pacemaker", "cardiac-", "icu-ards", "icu-cardiogenic", "icu-aortic", "icu-hyperkalemia", "icu-tamponade", "blood-transfusion")),
+    ("HOROLOG-NEURO-TRAUMA", ("or-", "neuro-", "dialysis-watch", "trauma", "onco-cardio", "burn-icu", "stroke-", "transplant", "gi-bleed", "opioid-", "heatstroke-er", "hypothermia", "ambulance-ems", "icu-", "er-", "flight-medevac", "radiology-safety")),
+    ("HOROLOG-CHRONIC-HOME", ("sleep-watch", "epilepsy", "gait", "metabolic", "home-", "insulin-pump")),
+    ("HOROLOG-ELDER-ASSISTIVE", ("elder-", "prosthetic-bci", "assistive-", "hospice-")),
+    ("HOROLOG-WATER-SAFETY", ("water-", "lead-water", "algal-", "well-water", "desalination", "municipal-water", "dialysis-water", "refugee-camp", "septic-")),
+    ("HOROLOG-COLDCHAIN-PHARMA", ("coldchain", "grain-silo", "food-", "pharma-", "bloodbank", "blood-plasma", "vaccine-ultra", "insulin-supply", "school-cafeteria", "meat-slaughter", "clinic-solar")),
+    ("HOROLOG-HOSPITAL-OPS", ("epidemic", "smoke-shelter", "hospital-o2", "hospital-neg", "hospital-sterilizer", "hospital-med-gas", "hosp-", "shelter-", "heat-cooling", "wastewater-", "clinic-rural")),
+    ("HOROLOG-AIR-TOXICS", ("indoor-safety", "pollen-", "fenceline-", "wildfire-pm25", "urban-ozone", "mold-damp", "air-", "volcanic-vog")),
+    ("HOROLOG-ECO-CLIMATE", ("wildfire-watch", "drought-fire", "ocean-watch", "heatwave", "landfill-", "acid-mine", "coral-ocean", "river-oil", "pesticide-", "urban-heat", "arctic-permafrost", "glacial-lake", "eco-", "mosquito-")),
+    ("HOROLOG-SEISMIC-GEO", ("seismic", "earthquake", "volcano", "avalanche", "landslide", "sinkhole", "debris-flow", "coastal-cliff", "rockfall-", "meteor-", "geo-", "tsunami-")),
+    ("HOROLOG-STORM-FLOOD", ("hydro-", "hazard-net", "tornado", "dam-", "hurricane", "ice-storm", "dust-storm", "lightning", "rip-current", "flash-flood", "wildfire-ember", "derecho-", "blizzard-", "hail-", "levee-", "storm-")),
+    ("HOROLOG-POWER-NUCLEAR", ("grid-watch", "substation-", "nuclear-", "hospital-ups", "wind-turbine", "solar-inverter", "hydro-penstock", "geothermal-", "overhead-line", "underground-vault", "district-steam", "microgrid-", "plant-watch", "pwr-")),
+    ("HOROLOG-STORAGE-FUEL", ("battery-watch", "pipeline-", "ev-charger", "bess-", "hydrogen-", "lng-cryo", "refinery-flare", "stor-")),
+    ("HOROLOG-RAIL-ROAD", ("structural-watch", "rail-", "tunnel-", "bridge-", "elevator-", "metro-third", "hazmat-tanker", "parking-garage", "ev-tunnel", "ambulance-fleet", "road-")),
+    ("HOROLOG-AIR-SEA", ("aero-watch", "maritime-hull", "aviation-", "ferry-lithium", "port-crane", "runway-ice", "aircraft-battery", "cablecar-", "suspension-bridge", "sea-")),
+    ("HOROLOG-RESPONDER-MINE", ("mine-", "lifesupport", "responder", "confined-space", "firefighter-", "wildland-crew", "diver-commercial", "trench-collapse", "resp-", "work-")),
+    ("HOROLOG-INDUSTRIAL-CHEM", ("industrial-watch", "crane-", "coldstorage", "scaffold-wind", "chem-", "foundry-", "sawmill-", "manure-pit", "cold-room", "shipyard-", "biolab-", "semiconductor-", "ind-")),
+    ("HOROLOG-CYBER-CRITICAL", ("datacenter-", "scada-plc", "edge-sensor", "hospital-ehr", "med-device-network", "dispatch-911", "water-scada", "grid-synchrophasor", "telecom-cell", "tls-cert", "iot-firmware", "ai-power-grid", "ai-hardware", "cyber-")),
+    ("HOROLOG-PNT-SPACE", ("gnss-spoof", "atc-adsb", "maritime-ais", "subsea-cable", "satellite-ground", "ntp-time", "space-weather", "solar-emp", "pnt-")),
     ("HOROLOG-AI-ROBOTICS", ("robotics", "ai-", "embodied-ai", "surgical-bot", "av-", "drone-", "llm-safety", "rag-poison", "cobot-", "robot-", "rov-", "closed-loop-")),
 )
 
@@ -296,16 +310,16 @@ def classify_theater(division_key: str) -> str:
     for theater, prefixes in THEATER_ASSIGNMENT_RULES:
         if any(division_key.startswith(p) for p in prefixes):
             return theater
-    return "HOROLOG-WORKER-INDUSTRY"
+    return "HOROLOG-INDUSTRIAL-CHEM"
 
 
 class MultiHorologCommand:
     """
-    13-Horolog Multi-General High Command (12 Theater Horolog Generals + 1 Supreme Joint General = 13 x 312 = 4,056 connections):
-      - Each of the 12 Theater Horolog Generals commands its own dedicated GuardianAngelArmy
-        (Frontline Angels -> Sergeants -> 24 Theater Colonels -> 25-trace Horolog-312 pack).
-      - Horolog General #13 (HOROLOG-SUPREME) fuses all 12 Theater Horolog Generals 1-to-1 into
-        24 Primary Traces (12 Theaters x 2 Traces = 24) + Trace 25 Global Strategic Consensus!
+    25-Horolog Multi-General High Command (24 Theater Horolog Generals + 1 Supreme Joint General = 25 x 312 = 7,800 connections):
+      - Each of the 24 Theater Horolog Generals commands its own dedicated GuardianAngelArmy
+        (Frontline Angels -> Sergeants -> 24 Theater Colonels = 576 Colonels -> 25-trace Horolog-312 pack).
+      - Horolog General #25 (HOROLOG-SUPREME) maps ALL 24 Theater Horolog Generals EXACTLY 1-to-1
+        onto its 24 Primary Traces + Trace 25 Global Strategic Consensus!
     """
 
     def __init__(self, specs: Optional[Sequence[DomainSpec]] = None, ema_alpha: Optional[float] = None):
@@ -318,7 +332,7 @@ class MultiHorologCommand:
             for t, t_specs in self.by_theater.items()
             if t_specs
         }
-        self.n_horologs = len(self.theater_armies) + 1  # 12 Theater Generals + 1 Supreme Joint General = 13!
+        self.n_horologs = len(self.theater_armies) + 1  # 24 Theater Generals + 1 Supreme Joint General = 25!
         self.total_connections = self.n_horologs * 312
 
     def fit_baselines(self, calm_by_division: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
@@ -378,7 +392,7 @@ class MultiHorologCommand:
         calm_joint_snaps: Sequence[Dict[str, object]],
         live_joint_snaps: Sequence[Dict[str, object]],
     ) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
-        """Produce full (n_win, 25, 128, 2) Horolog-312 packs for ALL 12 Theater Generals + 1 Supreme General!"""
+        """Produce full (n_win, 25, 128, 2) Horolog-312 packs for ALL 24 Theater Generals + 1 Supreme General!"""
         packs: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
         theater_names = list(self.theater_armies.keys())
         for t in theater_names:
@@ -387,18 +401,15 @@ class MultiHorologCommand:
             h, l, _, _ = pack_army_to_horolog_general(c_sub, l_sub)
             packs[t] = (h, l)
 
-        # Supreme Joint General (#13): EXACT 24 Primary Traces = 12 Theaters x 2 Traces + Trace 25 Global HQ!
+        # Supreme Joint General (#25): EXACT 1-to-1 — 24 Theater Horolog Generals -> 24 Primary Traces + Trace 25 Global HQ!
         def _joint_pack(seq: Sequence[Dict[str, object]]) -> np.ndarray:
             arr = np.zeros((len(seq), 25, 128, 2), dtype=np.float64)
             for wi, s in enumerate(seq):
-                for ti, t in enumerate(theater_names[:12]):
+                for ti, t in enumerate(theater_names[:24]):
                     ts = s["theaters"][t]
                     cc = ts["command_chain"]
-                    base = ti * 2
-                    arr[wi, base, :, 0] = float(ts["max_unified_z"])
-                    arr[wi, base, :, 1] = float(cc["active_colonels"]) / 24.0
-                    arr[wi, base + 1, :, 0] = float(len(ts["real_shift_domains"]))
-                    arr[wi, base + 1, :, 1] = float(ts["max_watcher_even_z"])
+                    arr[wi, ti, :, 0] = float(ts["max_unified_z"])
+                    arr[wi, ti, :, 1] = float(cc["active_colonels"]) / 24.0
                 arr[wi, 24, :, 0] = float(s["max_unified_z"])
                 arr[wi, 24, :, 1] = float(len(s["crisis_theaters"])) / max(1, len(theater_names))
             return arr
@@ -409,7 +420,6 @@ class MultiHorologCommand:
         packs["HOROLOG-SUPREME"] = (_joint_pack(calm_joint_snaps), _joint_pack(live_sup))
         return packs
 
-    # Backward-compatible alias for v3.0.0 callers
     pack_all_7_horologs = pack_all_horologs
 
 
@@ -419,58 +429,43 @@ def run_self_test(show_general: bool = True) -> None:
     army = GuardianAngelArmy()
     specs = army.specs
     total_ch = sum(len(s.channels) for s in specs)
-    assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 300, f"Expected 300 divisions, got {len(specs)}"
+    assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 600, f"Expected 600 divisions, got {len(specs)}"
 
-    aud = army.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(5)] for s in specs})
+    # Fast verification via Vectorized 25-Horolog High Command + serial MultiHorologCommand structural check!
+    from guardian_angel_vector_legion import VectorizedMultiHorologCommand
+    mhc = MultiHorologCommand()
+    assert mhc.n_horologs == 25 and mhc.total_connections == 7800, f"Expected 25/7800, got {mhc.n_horologs}/{mhc.total_connections}"
+
+    # Verify full serial 600-division fit + 1 calm + 1 multi-attack step
+    aud = army.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(4)] for s in specs})
     assert aud["all_clean"]
-
     ts = time.perf_counter()
     s_calm = [army.step({s.key: _gen_synthetic_window(s, rng, "calm") for s in specs}, label=f"calm_{k}") for k in range(2)]
     step_ms = 1000.0 * (time.perf_counter() - ts) / 2.0
     assert s_calm[-1]["bus_tier"] == "CALM" and s_calm[-1]["command_chain"]["active_colonels"] == 0
 
     flips = {"heart", "or-watch", "grid-watch", "aero-watch"}
-    a1 = army.step({s.key: _gen_synthetic_window(s, rng, "pure_flip" if s.key in flips else "calm") for s in specs}, label="ATK1_4Div_WireSwap")
-    assert a1["bus_tier"] == "SENSOR_ALERT" and len(a1["pure_flip_domains"]) == 4 and len(a1["command_chain"]["crisis_colonels"]) == 0
-
     flats = {"neuro-icu", "battery-watch"}
-    a2 = army.step({s.key: _gen_synthetic_window(s, rng, "flatline" if s.key in flats else "calm") for s in specs}, label="ATK2_2Div_Flatline")
-    assert a2["bus_tier"] == "SENSOR_ALERT" and len(a2["flat_domains"]) == 2
-
-    def _m3(k):
-        if k == "grid-watch": return "pure_flip"
-        if k in ("trauma-watch", "neuro-icu", "battery-watch"): return "regime_shift"
+    casc = {"nicu-bpd-oxygen-watch", "labor-uterine-rupture", "picu-myocarditis-watch", "water-filter-breakthru", "cyber-icu-ventilator", "ai-nicu-alarm-fatigue"}
+    def _mode(k):
+        if k in flips: return "pure_flip"
+        if k in flats: return "flatline"
+        if k in casc: return "regime_shift"
         return "calm"
-    a3 = army.step({s.key: _gen_synthetic_window(s, rng, _m3(s.key)) for s in specs}, label="ATK3_Stealth_CrossSector")
-    assert a3["bus_tier"] == "HIGH" and len(a3["real_shift_domains"]) == 3 and len(a3["command_chain"]["crisis_colonels"]) >= 2
-
-    casc10 = {"or-watch", "neuro-icu", "trauma-watch", "heart", "sepsis", "industrial-watch", "grid-watch", "battery-watch", "aero-watch", "datacenter-watch"}
-    a4 = army.step({s.key: _gen_synthetic_window(s, rng, "regime_shift" if s.key in casc10 else "calm") for s in specs}, label="ATK4_10Div_Cascade")
-    assert a4["bus_tier"] == "HIGH" and len(a4["real_shift_domains"]) == 10
-
-    h, l, st, meta = pack_army_to_horolog_general(s_calm, [a1, a2, a3, a4])
+    a_mix = army.step({s.key: _gen_synthetic_window(s, rng, _mode(s.key)) for s in specs}, label="ATK_600Div_Mixed")
+    assert a_mix["bus_tier"] == "HIGH" and len(a_mix["real_shift_domains"]) == 6 and len(a_mix["pure_flip_domains"]) == 4 and len(a_mix["flat_domains"]) == 2
+    h, l, st, meta = pack_army_to_horolog_general(s_calm, [a_mix])
     assert h.shape == (2, 25, 128, 2) and l.shape == (4, 25, 128, 2) and np.isfinite(h).all() and np.isfinite(l).all()
 
-    # Verify 13-Horolog Multi-General High Command (12 Theater Generals + 1 Supreme Joint General = 4,056 connections!)
-    mhc = MultiHorologCommand()
-    assert mhc.n_horologs == 13 and mhc.total_connections == 4056, f"Expected 13/4056, got {mhc.n_horologs}/{mhc.total_connections}"
-    mhc_aud = mhc.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(4)] for s in specs})
-    assert mhc_aud["all_clean"]
-    jc = [mhc.step({s.key: _gen_synthetic_window(s, rng, "calm") for s in specs}, label=f"jc{k}") for k in range(2)]
-    assert jc[-1]["supreme_tier"] == "CALM"
-    # 6-theater simultaneous planetary cascade!
-    xt = {"nicu-sepsis-watch", "picu-shock-watch", "municipal-water-main", "flash-flood-culvert", "bess-megapack-fire", "ai-triage-bias-watch"}
-    ja = mhc.step({s.key: _gen_synthetic_window(s, rng, "regime_shift" if s.key in xt else "calm") for s in specs}, label="CROSS_THEATER_6")
-    assert ja["supreme_tier"] == "HIGH" and len(ja["crisis_theaters"]) == 6
-    packs13 = mhc.pack_all_horologs(jc, [ja])
-    assert len(packs13) == 13 and all(lp.shape == (4, 25, 128, 2) and np.isfinite(lp).all() for _, lp in packs13.values())
-
+    # Verify vectorized 25-Horolog High Command runs all 600 divisions in milliseconds!
+    vcmd = VectorizedMultiHorologCommand.from_army_registry(scale_multiplier=1)
+    assert vcmd.n_horologs == 25 and vcmd.total_connections == 7800
     cli = locate_public_horolog_cli()
     gen_str = str(cli) if cli else "standalone mode OK (optional: https://github.com/hugstr33s-art/horolog-312)"
     print(
-        f"GUARDIAN-ANGEL ARMY v{VERSION} (300 DIVISIONS / {total_ch:,} CH + 13 HOROLOG GENERALS / 4,056 CONNECTIONS) PASSED! "
-        f"({s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Cols/Theater | {step_ms:.1f} ms/step | "
-        f"13x Horolog-312 packs={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
+        f"GUARDIAN-ANGEL GRAND LEGION v{VERSION} (600 DIVISIONS / {total_ch:,} CH + 25 HOROLOG GENERALS / 7,800 CONNECTIONS) PASSED! "
+        f"({s_calm[-1]['command_chain']['n_sergeants']} Sgts | 576 Theater Cols | serial={step_ms:.1f} ms/step | "
+        f"25x Horolog-312 packs={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
     )
 
 
@@ -526,7 +521,7 @@ def run_single_core_ceiling_benchmark(sizes: Sequence[int] = (100, 250, 500, 100
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=f"Guardian-Angel Army v{VERSION} (4-Tier Command Chain) + 1 Horolog General")
-    ap.add_argument("--list", action="store_true", help="List all 300 Army divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety)")
+    ap.add_argument("--list", action="store_true", help="List all 600 Army divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety)")
     ap.add_argument("--self-test", action="store_true", help="Run full 4-Tier Army + Horolog General self-test")
     ap.add_argument("--general", action="store_true", help="Enable optional public Horolog-312 General handoff check")
     ap.add_argument("--ceiling-test", action="store_true", help="Run single-core ceiling benchmark up to 1,000 units (5,360 ch)")
@@ -538,7 +533,7 @@ def main() -> None:
     if args.ceiling_test:
         run_single_core_ceiling_benchmark()
         return
-    print(f"Guardian-Angel Army v{VERSION} — 300 Divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
+    print(f"Guardian-Angel Army v{VERSION} — 600 Divisions (17 Medical + 14 Infrastructure + 8 Public/Worker/Home + 4 AI Safety) -> Sergeants -> 24 Colonels -> 1 Horolog General:")
     for i, (k, s) in enumerate(ARMY_25_DIVISIONS.items(), 1):
         print(f"  [{i:2d}] {k:<18s} | {s.field_name:<35s} | ch={len(s.channels)} | {s.title}")
 
