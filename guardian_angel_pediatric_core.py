@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.2.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
+Guardian-Angel v4.3.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
 
 Unites TWO complementary layers in 100% standalone pure NumPy (zero training, zero GPU):
   - Layer A (Dual-Layer Artifact & Wire Guard — SignalIntegrityMonitor):
@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "4.2.0"
+VERSION = "4.3.0"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -632,7 +632,7 @@ class ICUHypoxiaGuardian:
 
 class NeonatalSeizureGuardian:
     """
-    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.2.0):
+    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.3.0):
       1. 18-Derivation Full Clinical Neonatal Montage (12 longitudinal Double-Banana pairs
          + 6 midline/vertex & transverse central pairs: Fz-Cz, Cz-Pz, C3-Cz, Cz-C4, T3-C3,
          C4-T4 — eliminates vertex/central seizure blindspots such as Blind Baby 15).
@@ -696,6 +696,7 @@ class NeonatalSeizureGuardian:
         self._init_coh_med = 0.25
         self._init_coh_mad = 0.06
         self._med_coh = 0.25
+        self._alpha_rhythm_floor = 0.0
         self._mad_coh = 0.06
         self._med_emg = np.ones(self._n_bip, dtype=np.float64)
         self._prev_spec: Optional[np.ndarray] = None
@@ -817,8 +818,18 @@ class NeonatalSeizureGuardian:
 
         e_emg = np.sum(P[m_emg], axis=0) if np.any(m_emg) else np.zeros(bip.shape[1], dtype=np.float64)
 
-        # Narrowband Seizure vs Broadband EMG Purity
-        purity = e_sz_raw / (e_sz_raw + 3.0 * e_emg + 1e-9)
+        # Symmetric Two-Sided Bandpass Purity Gate:
+        #   - High-side (15-30 Hz): rejects broadband muscle EMG / crying
+        #   - Low-side (0.25-0.75 Hz): rejects slow electrode sway, rocking, patting, and sub-1Hz drift
+        m_sub = (freqs >= 0.25) & (freqs <= 0.75)
+        m_core = (freqs >= 1.00) & (freqs <= min(9.5, nyq_cap))
+        e_sub = np.sum(P[m_sub], axis=0) if np.any(m_sub) else np.zeros(bip.shape[1], dtype=np.float64)
+        e_core = np.sum(P[m_core], axis=0) if np.any(m_core) else e_sz_raw
+        emg_purity = e_sz_raw / (e_sz_raw + 3.0 * e_emg + 1e-9)
+        sway_ratio = e_sub / (e_core + 1e-9)
+        # Smooth attenuation when sub-1Hz sway dominates (>2.5x core 1-9.5Hz power); preserves true 1Hz seizures!
+        sway_gate = np.where(sway_ratio > 2.5, 1.0 / (1.0 + 0.45 * (sway_ratio - 2.5)), 1.0)
+        purity = emg_purity * sway_gate
 
         # Inter-window spectral frequency lock (cosine coherence across consecutive windows)
         if spec_norm is not None and self._prev_spec is not None and self._prev_spec.shape == spec_norm.shape:
@@ -830,12 +841,29 @@ class NeonatalSeizureGuardian:
 
         # Automatic ECG & Respiration bleed-through spectral rejection
         art_penalty = np.ones(bip.shape[1], dtype=np.float64)
-        if ecg_signal is not None and spec_norm is not None and np.any(m_sz):
+        if ecg_signal is not None and spec_norm is not None and np.any(m_sz) and P_pw is not None:
             ecg_w = (np.asarray(ecg_signal, dtype=np.float64) - float(np.mean(ecg_signal))) * hann[:, 0]
-            P_ecg = (np.abs(np.fft.rfft(ecg_w)) ** 2)[m_sz] * ((freqs[m_sz] ** 0.65) ** 2)
+            F_ecg = np.fft.rfft(ecg_w)
+            P_ecg_raw = (np.abs(F_ecg) ** 2)[m_sz]
+            P_ecg = P_ecg_raw * ((freqs[m_sz] ** 0.65) ** 2)
             ecg_norm = P_ecg / (np.linalg.norm(P_ecg) + 1e-12)
             ecg_sim = np.sum(spec_norm * ecg_norm[:, None], axis=0)
-            art_penalty *= np.where(ecg_sim > 0.76, 0.25, 1.0)
+            # Complex phase-locked coherence + fundamental/harmonic heart-rate lock (catches single-wire
+            # cardiac pulse bleed like B72 Fp1-F3 @ 2.50 Hz even when mixed with 0.75 Hz sway!)
+            F_e_sz = F_ecg[m_sz]
+            F_b_sz = F[m_sz]
+            ecg_cplx_coh = np.abs(np.sum(F_b_sz * np.conj(F_e_sz)[:, None], axis=0)) / (
+                (np.linalg.norm(F_b_sz, axis=0) * (np.linalg.norm(F_e_sz) + 1e-12)) + 1e-12
+            )
+            idx_sz_e = np.where(m_sz)[0]
+            ecg_dom_hz = float(freqs[idx_sz_e[int(np.argmax(P_ecg_raw))]])
+            eeg_dom_hz = freqs[idx_sz_e[np.argmax(P_pw, axis=0)]]
+            hr_lock = (
+                (np.abs(eeg_dom_hz - ecg_dom_hz) <= 0.26)
+                | (np.abs(eeg_dom_hz - 2.0 * ecg_dom_hz) <= 0.26)
+            ) & (ecg_dom_hz >= 1.25)
+            is_ecg_bleed = (ecg_sim > 0.76) | (ecg_cplx_coh > 0.52) | (hr_lock & (ecg_cplx_coh > 0.30))
+            art_penalty *= np.where(is_ecg_bleed, 0.20, 1.0)
 
         m_resp = (freqs >= 0.50) & (freqs <= min(2.0, nyq_cap))
         if resp_signal is not None and np.any(m_resp) and np.any(m_sz) and P_pw is not None:
@@ -920,6 +948,21 @@ class NeonatalSeizureGuardian:
         self._init_coh_med = float(np.median(c_arr))
         self._init_coh_mad = max(1.4826 * float(np.median(np.abs(c_arr - self._init_coh_med))), 0.06)
         self._med_coh, self._mad_coh = self._init_coh_med, self._init_coh_mad
+        # Detect mature pediatric posterior alpha (7.5-11.5 Hz dominant on occipital O1/O2 channels during calm)
+        occ_idx = [j for j, lbl in enumerate(self._bipolar_labels) if ("o1" in lbl.lower() or "o2" in lbl.lower())]
+        alpha_fracs = []
+        for win in calm_windows:
+            bip_w = self._to_bipolar(np.asarray(win, dtype=np.float64))
+            W_c = bip_w.shape[0]
+            fr_c = np.fft.rfftfreq(W_c, d=1.0 / self.fs_hz)
+            m_al = (fr_c >= 7.5) & (fr_c <= min(11.5, 0.48 * self.fs_hz))
+            m_al_tot = (fr_c >= 1.0) & (fr_c <= min(15.0, 0.48 * self.fs_hz))
+            if occ_idx and np.any(m_al) and np.any(m_al_tot):
+                Pw = np.abs(np.fft.rfft((bip_w[:, occ_idx] - bip_w[:, occ_idx].mean(0)) * np.hanning(W_c)[:, None], axis=0)) ** 2
+                alpha_fracs.append(float(np.mean(Pw[m_al].sum(0) / (Pw[m_al_tot].sum(0) + 1e-9))))
+        med_occ_alpha = float(np.median(alpha_fracs)) if alpha_fracs else 0.0
+        # Only activates when calm occipital 7.5-11.5 Hz alpha exceeds 28% (older children, never neonates!)
+        self._alpha_rhythm_floor = float(np.clip((med_occ_alpha - 0.28) / 0.20, 0.0, 1.0)) * 2.5
 
         emg_mat = np.vstack(emg_list)
         self._med_emg = np.maximum(np.median(emg_mat, axis=0), 1e-3)
@@ -962,7 +1005,7 @@ class NeonatalSeizureGuardian:
         mean_tonality = float(np.mean(np.sort(tonality)[-k_q:]))
         mean_lock = float(np.mean(np.sort(freq_lock)[-k_q:]))
         mean_conc = float(np.mean(np.sort(peak_conc)[-k_q:]))
-        scale_free_rhythm = float(np.mean(np.sort(rhythm_ch)[-k_q:])) * 10.0
+        scale_free_rhythm = max(0.0, float(np.mean(np.sort(rhythm_ch)[-k_q:])) * 10.0 - self._alpha_rhythm_floor)
 
         # Fused relative spectral + band-limited kinetic line-length score
         comb_q = 0.75 * top_q + 0.25 * top_ll
