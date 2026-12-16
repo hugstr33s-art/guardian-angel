@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.9.3"
+VERSION = "2.9.4"
 ENGINE_VERSION = "2.9.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -122,8 +122,21 @@ def main():
     if args.self_test_all:
         sys.exit(subprocess.call([sys.executable, os.path.join(ROOT, "run_all_self_tests.py")] + extra, cwd=ROOT, env=env))
 
+    def _has_astrarium() -> bool:
+        try:
+            import guardian_angel_paths
+            return guardian_angel_paths.find_astrarium_v2_dir() is not None
+        except Exception:
+            return False
+
     _, base_cmd = MONITORS[args.monitor]
-    cmd = [sys.executable, os.path.join(ROOT, base_cmd[0])] + base_cmd[1:] + extra
+    # On clean standalone clones without optional Astrarium v2.3, route Core 7 cleanly to standalone pure-NumPy engine!
+    if args.monitor in ("nicu", "womb", "birth", "night", "heart", "breath", "sepsis") and not _has_astrarium():
+        # Map --edf to --csv since guardian_angel_io handles EDF/WFDB/CSV/TSV/NPY natively
+        mapped_extra = ["--csv" if x == "--edf" else x for x in extra]
+        cmd = [sys.executable, os.path.join(ROOT, "guardian_angel_sensor_domains.py")] + mapped_extra
+    else:
+        cmd = [sys.executable, os.path.join(ROOT, base_cmd[0])] + base_cmd[1:] + extra
     sys.exit(subprocess.call(cmd, cwd=ROOT, env=env))
 
 

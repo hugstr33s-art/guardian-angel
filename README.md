@@ -1,4 +1,4 @@
-# Guardian-Angel v2.9.3
+# Guardian-Angel v2.9.4
 
 **A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
@@ -201,6 +201,7 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 <details>
 <summary><strong>Detailed Version History (v2.9.0 down to v1.3.0)</strong></summary>
 
+- **v2.9.4:** Clean-clone end-to-end audit fixes: routed Core-7 medical CLI flags (`--monitor sepsis/birth/heart/breath/nicu/womb/night`) cleanly to the standalone pure-NumPy engine when optional Astrarium v2.3 is absent (zero `ModuleNotFoundError` on clean GitHub clones), added graceful short-CSV auto-windowing in `--monitor integrity`, and added `audit_unit_plausibility()` (`UNIT_MISMATCH_TEMP_FAHRENHEIT`, `UNIT_MISMATCH_SPO2_FRACTION`, `UNIT_MISMATCH_GLUCOSE_MMOL`) plus explicit `TEMP_F` and `GLUCOSE_MMOL` bounds.
 - **v2.9.3:** Deep presumption-audit hardening: fixed the 25%-window blind spot (sudden `>= 4`-sample consecutive arrest/SVT/toxic-gas spikes now trigger `CRITICAL` immediately instead of waiting for 25% of a 60s window), added hospital header normalization (`SpO2 (%)`, `Heart Rate`, `FHR (bpm)`), separated post-delivery belt removal (`CHECK_PATIENT_AND_PROBE`) from bradycardia-preceded terminal arrest (`CRITICAL`) to prevent alarm fatigue, added `test_full_system_gauntlet.py` (4,215+ checks), and documented CO-oximetry / skin-tone / unit-mismatch blind spots in `README.md`.
 - **v2.9.2:** Full red-team self-audit fixes across all 43 divisions: fixed terminal 0-bpm arrest detection in `BirthGuardian.score_recording()`, lowered `ICUHypoxiaGuardian` SpO2 floor to `10%` (`<= 85%` -> `CRITICAL_SEVERE_HYPOXIA`), added unreadable/zero maternal BP & severe hypoxia checks in `MaternalFetalGuardian`, expanded `DEFAULT_LIFE_SAFETY_BOUNDS` to cover exact channel names across all 43 divisions, wired `enforce_hard_bounds=True` into all real-file `--csv` CLI paths, and hardened `VectorizedAngelFleet` against `NaN`/`Inf` Colonel-bucket poisoning.
 - **v2.9.1:** Repo-wide safety audit & universal hard-limit protection across **all 43 divisions**: added `DEFAULT_LIFE_SAFETY_BOUNDS` (`enforce_hard_bounds=True`) to `UniversalDomainMonitor` & `NDomainMetaBus` (covering HR/FHR/SpO2/Resp/EtCO2/BP/ICP/CPP/Glucose/Temp/CO/O2/CH4/H2S/CO2/Vaccine-ColdChain/Water-pH/Turbidity/Battery-GPU thermal runaway) running *before* `FLATLINE_LEAD_OFF` so pinned-flat lethal values are never masked as sensor alerts; added `CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT` to `ICUHypoxiaGuardian`; removed `<50 / >220` FHR clipping from legacy Watchmaker CTG loaders.

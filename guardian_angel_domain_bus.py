@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.3"
+VERSION = "2.9.4"
 
 
 def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
@@ -118,6 +118,8 @@ DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] =
     "cell_v_min": (2.5, None),
     "cell_v_max": (None, 4.25),
     "ups_soc": (15.0, None),
+    "temp_f": (95.0, 104.0),
+    "glucose_mmol": (3.0, 16.7),
 }
 
 
@@ -155,6 +157,31 @@ def _max_consecutive(mask: np.ndarray) -> int:
         else:
             cur = 0
     return best
+
+
+
+def audit_unit_plausibility(window: np.ndarray, channel_names: Sequence[str]) -> List[str]:
+    """Detect likely clinical/physical unit mismatches (e.g. °F vs °C, 0..1 SpO2 fraction, mmol/L vs mg/dL)."""
+    arr = np.asarray(window, dtype=np.float64)
+    if arr.ndim == 1:
+        arr = arr[:, None]
+    warnings_out: List[str] = []
+    for i, ch in enumerate(channel_names):
+        if i >= arr.shape[1]:
+            break
+        key = _normalize_channel_key(ch)
+        col = arr[:, i]
+        fin = col[np.isfinite(col)]
+        if fin.size == 0:
+            continue
+        med = float(np.median(fin))
+        if key in ("temp_c", "core_temp_c", "core_temp", "core_t_est") and 75.0 <= med <= 115.0:
+            warnings_out.append(f"UNIT_MISMATCH_TEMP_FAHRENHEIT: {ch} median={med:.1f} looks like °F (expected °C; rename to TEMP_F or convert)")
+        elif key in ("spo2", "m_spo2") and 0.4 <= med <= 1.05:
+            warnings_out.append(f"UNIT_MISMATCH_SPO2_FRACTION: {ch} median={med:.2f} looks like 0..1 fraction (expected 0..100%)")
+        elif key in ("glucose", "cgm", "cgm_mgdl") and 1.5 <= med <= 30.0:
+            warnings_out.append(f"UNIT_MISMATCH_GLUCOSE_MMOL: {ch} median={med:.1f} looks like mmol/L (expected mg/dL; rename to GLUCOSE_MMOL or convert)")
+    return warnings_out
 
 
 def check_hard_safety_bounds(
@@ -311,11 +338,16 @@ class UniversalDomainMonitor:
             reasons.append("STARTUP_HARD_LIMIT_BREACH")
 
         contaminated = bool(reasons)
+        unit_warnings = audit_unit_plausibility(np.vstack(wins), self.channel_names) if self.enforce_hard_bounds else []
+        if unit_warnings:
+            reasons.append("UNIT_MISMATCH_WARNING")
+            contaminated = True
         self.baseline_audit = {
             "domain": self.spec.key,
             "clean": not contaminated,
             "contaminated": contaminated,
             "contamination_reasons": reasons,
+            "unit_warnings": unit_warnings,
             "max_split_shift_sigma": round(max_shift_sigma, 3),
             "fleet_prior_shift_sigma": round(fleet_shift_sigma, 3),
             "worst_channel": worst_ch,

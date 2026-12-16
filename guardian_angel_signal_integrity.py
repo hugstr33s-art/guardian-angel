@@ -998,12 +998,18 @@ def main() -> None:
         names = [f"ch{i}" for i in range(data.shape[1])]
         source_label = os.path.basename(args.npy)
 
-    wins = [data[i : i + args.window] for i in range(0, len(data) - args.window + 1, args.step)]
-    if len(wins) <= args.baseline_windows:
-        raise ValueError(f"Not enough windows ({len(wins)}) for baseline_windows={args.baseline_windows}")
+    win_len = args.window
+    step_len = args.step
+    if len(data) < win_len * 3:
+        win_len = max(16, min(win_len, len(data) // 6))
+        step_len = max(8, win_len // 2)
+    wins = [data[i : i + win_len] for i in range(0, len(data) - win_len + 1, step_len)]
+    base_n = min(args.baseline_windows, max(2, len(wins) // 3))
+    if len(wins) < 3:
+        raise ValueError(f"Not enough rows ({len(data)}) to form >= 3 windows (window={win_len})")
 
     mon = SignalIntegrityMonitor(channel_names=names, ema_alpha=args.ema_alpha)
-    cal = mon.fit_baseline(wins[: args.baseline_windows])
+    cal = mon.fit_baseline(wins[:base_n])
     frames = [mon.step(w) for w in wins]
     tier_counts: Dict[str, int] = {}
     for fr in frames:
