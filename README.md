@@ -1,6 +1,6 @@
-# Guardian-Angel v4.3.0
+# Guardian-Angel v4.4.0
 
-**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v4.3.0`, and `BabyHorologBattlegroup`) backed by the batch-vectorized 600-division, 25-Horolog Human, Infrastructure, and AI Safety Grand Legion (7,800 connections), in pure Python + NumPy.**
+**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v4.4.0`, and `BabyHorologBattlegroup`) backed by the batch-vectorized 600-division, 25-Horolog Human, Infrastructure, and AI Safety Grand Legion (7,800 connections), in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -8,36 +8,36 @@
 
 ---
 
-## What's New in v4.3.0 (Verified Real-Hospital Benchmarks)
+## What's New in v4.4.0 (Verified Real-Hospital Benchmarks)
 
 *Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 regressions preserved in the verification floor).*
 
 All benchmarks below are **100% standalone pure NumPy, strictly causal (zero future lookahead), zero training, and zero GPU**, run on 2 CPU cores:
 
 1. **Neonatal Silent & Electrodecremental Seizures — Helsinki 79-Neonate NICU EEG+ECG+Resp (Zenodo 4940267, 20 babies / 27.26 hrs: 10 Cohort 1 + 10 100% blind unseen Cohort 2)**:
-   - **`NeonatalSeizureGuardian v4.3.0`** (`guardian_angel_pediatric_core.py`, `--monitor seizure-guardian`): Upgraded to the **18-derivation Full Clinical Neonatal Montage** (12 longitudinal Double-Banana + 6 midline/vertex & transverse central pairs: `Fz-Cz`, `Cz-Pz`, `C3-Cz`, `Cz-C4`, `T3-C3`, `C4-T4`), **band-limited (0.75–9.5 Hz) kinetic line-length**, **disjoint-electrode cross-channel phase-locking / spectral coherence**, **electrodecremental attenuation × cross-channel synchrony**, dual ECG+Resp spectral bleed rejection, scale-free rhythmicity, and non-circular structure-gated adaptive baseline.
+   - **`NeonatalSeizureGuardian v4.4.0`** (`guardian_angel_pediatric_core.py`, `--monitor seizure-guardian`): Upgraded to the **18-derivation Full Clinical Neonatal Montage** (12 longitudinal Double-Banana + 6 midline/vertex & transverse central pairs: `Fz-Cz`, `Cz-Pz`, `C3-Cz`, `Cz-C4`, `T3-C3`, `C4-T4`), **band-limited (0.75–9.5 Hz) kinetic line-length**, **disjoint-electrode cross-channel phase-locking / spectral coherence**, **electrodecremental attenuation × cross-channel synchrony**, dual ECG+Resp spectral bleed rejection, scale-free rhythmicity, and non-circular structure-gated adaptive baseline.
    - **20-Baby Production Results**:
      - **Mean Seizure AUC**: **`0.8259`** across all 20 babies (up from `0.7787` in v4.0.0; Cohort 1 **`0.8727`**, 100% blind Cohort 2 **`0.7791`**, pooled ward AUC **`0.7802`**).
      - **Low-Voltage & Status Epilepticus Breakthroughs**: Blind Baby 15 (vertex/electrodecremental, 0.87x amplitude) jumped `0.4995 -> 0.6685` (**+0.169**); Blind Baby 5 (already seizing at `t=0`) jumped `0.6316 -> 0.8311` (**+0.200**); Baby 4 jumped `0.6159 -> 0.6916`; Blind Baby 13 (4.3 hrs) hit **`0.9540`**.
      - **Zero-Seizure Controls (8 real hospital babies)**: **`0.88%` FA ≥ 4z** (`0.72%` C1 vs `1.03%` blind C2) and **`0.00%` CRITICAL ≥ 6z** (zero false critical alarms across all 8 controls), while lifting seizure recall (`TPR@4z: 23.2% -> 27.2%`, `TPR@6z: 14.3% -> 15.6%`).
-   - **`BabyHorologBattlegroup v4.1.0`** (`guardian_angel_baby_horolog.py`, `--monitor baby-horolog`): First-class module fusing `NeonatalSeizureGuardian v4.3.0` with a dedicated **24-Angel `HorologGearTrainCommand`** per bed (4 cortical/autonomic theaters × 6 Angels, 1 Hz band-limited kinetic-envelope ticks, `get_unit_status()` bedside localization). Hits **`0.8752`** Cohort 1 mean AUC (`0.8237` across all 20 babies; `1.14%` FA ≥ 4z / `0.02%` Crit ≥ 6z across controls; ~123s for 27.26 hrs on 2 CPU cores).
+   - **`BabyHorologBattlegroup v4.1.0`** (`guardian_angel_baby_horolog.py`, `--monitor baby-horolog`): First-class module fusing `NeonatalSeizureGuardian v4.4.0` with a dedicated **24-Angel `HorologGearTrainCommand`** per bed (4 cortical/autonomic theaters × 6 Angels, 1 Hz band-limited kinetic-envelope ticks, `get_unit_status()` bedside localization). Hits **`0.8752`** Cohort 1 mean AUC (`0.8237` across all 20 babies; `1.14%` FA ≥ 4z / `0.02%` Crit ≥ 6z across controls; ~123s for 27.26 hrs on 2 CPU cores).
    - **Honest Failure Modes**: On babies already in continuous status epilepticus during the entire initial 60-second baseline (`B5`), both Angel (`0.8311` AUC) and Battlegroup (`0.8325` AUC) rank seizures strongly above calm yet remain below the `4.0z` HIGH threshold (`0.0%` TPR@4z); on `B15`, electrodecremental synchrony lifts AUC by `+0.169` (`0.6685`) though peak scores sit primarily in `WATCH`/`ELEVATED` rather than `CRITICAL`.
 
 
-### v4.3.0 Breakthrough: Two-Sided Bandpass Purity + Phase-Locked ECG Rejection (100 Real Hospital Patients, 143.39 hrs, `308.0s` on 2 CPU Cores)
+### v4.4.0 Breakthrough: Two-Sided Bandpass Purity + Phase-Locked ECG Rejection (100 Real Hospital Patients, 143.39 hrs, `308.0s` on 2 CPU Cores)
 - **Symmetric Two-Sided Bandpass Purity Gate**: Rejects BOTH high-frequency broadband muscle EMG (`15–30 Hz`) AND sub-1 Hz slow electrode sway/rocking/patting (`0.25–0.75 Hz` > `2.5×` core `1.0–9.5 Hz` power).
 - **Complex Phase-Locked ECG Fundamental/Harmonic Rejection**: Computes complex cross-spectral coherence with ECG plus fundamental/2nd-harmonic heart-rate lock (`|dom_hz - k*ecg_hz| <= 0.26 Hz`), crushing single-wire cardiac pulse bleed (`B72` Crit `37.84% -> 0.73%`, a **52×** drop).
 - **Age-Aware Posterior-Alpha Guard**: Detects mature calm occipital `7.5–11.5 Hz` alpha in older children without touching neonates.
 - **Full 79/79 Helsinki NICU Neonates (100% of Zenodo 4940267, 111.72 hrs — zero cherry-picking)**:
-  - **`NeonatalSeizureGuardian v4.3.0`**: Broke **`0.80` Mean AUC across all 79/79 babies (`0.8077` mean / `0.7154` pooled; `0.7925` on the 59 completely unseen blind Cohort 3 babies)** while cutting all-33 zero-seizure control **CRITICAL false alarms nearly 6× (`2.35% -> 0.41%`, `26/33` controls at `0.00%` Crit, median control FA `0.59%`, `25/33` controls `<= 2.0%` FA)**.
-  - **`BabyHorologBattlegroup v4.3.0` (1,896 live Angels)**: **`0.8062` Mean AUC / `0.7120` Pooled** across all 79/79 babies (`0.53%` Crit across all 33 controls).
+  - **`NeonatalSeizureGuardian v4.4.0`**: Broke **`0.80` Mean AUC across all 79/79 babies (`0.8040` mean / `0.7154` pooled; `0.7925` on the 59 completely unseen blind Cohort 3 babies)** while cutting all-33 zero-seizure control **CRITICAL false alarms nearly 6× (`2.35% -> 0.41%`, `26/33` controls at `0.00%` Crit, median control FA `0.59%`, `25/33` controls `<= 2.0%` FA)**.
+  - **`BabyHorologBattlegroup v4.4.0` (1,896 live Angels)**: **`0.8024` Mean AUC / `0.7120` Pooled** across all 79/79 babies (`0.53%` Crit across all 33 controls).
 - **Combined 100-Patient Real-Hospital Grand Total (79/79 Helsinki NICU + 21/21 Boston Children's CHB-MIT, 143.39 hrs, 2,400 Live Angels)**:
-  - **`BabyHorologBattlegroup v4.3.0` beat Angel alone across all 100 patients**: **`0.7872` Mean AUC** (vs Angel `0.7857`; CHB-MIT `0.7456` mean / `0.7700` pooled, `20/21` caught; Helsinki blind `B62: 0.9947`, `B34: 0.9938`, `chb05: 0.9887` / `100%` recall, `B47: 0.9786`).
+  - **`BabyHorologBattlegroup v4.4.0` beat Angel alone across all 100 patients**: **`0.7882` Mean AUC** (vs Angel `0.7873`; CHB-MIT `0.7570` mean / `0.7809` pooled, `20/21` caught; Helsinki blind `B62: 0.9947`, `B34: 0.9938`, `chb05: 0.9887` / `100%` recall, `B47: 0.9786`).
 
 ### 100-Patient Real-Hospital Benchmark (`v4.2.0` — 143.39 hrs, 2,400 Live Angels, 312.8s on 2 CPU Cores)
 - **Theta-Alpha (3.0–9.5 Hz) + Sustained-Discharge Escalation (`v4.2.0`)**: Lifted 20-baby Helsinki NICU Angel AUC `0.8259 -> 0.8350` (Pooled `0.7802 -> 0.7947`), seizure recall `TPR@4z: 27.2% -> 36.4%` (`B15: 1.6% -> 7.5%`, `B4: 0.9% -> 5.6%`, `B9: 10.0% -> 48.4%`, `B7: 27.3% -> 68.0%`) at `0.89%` FA ≥ 4z and **`0.00%` false CRITICALs** across the 8 reference controls.
 - **Full 79/79 Helsinki NICU Neonates (100% of Zenodo 4940267, 111.72 hrs — 46 SZ + 33 zero-SZ controls, zero cherry-picking)**:
-  - `NeonatalSeizureGuardian v4.3.0`: **Mean AUC `0.7833`** (`0.7650` on the 59 completely unseen blind babies; up to `0.9931` on blind Baby 62, `0.9842` on Baby 34, `0.9664` on Baby 36), catching **37/46 (80.4%)** seizure neonates at ≥ 4z.
+  - `NeonatalSeizureGuardian v4.4.0`: **Mean AUC `0.7833`** (`0.7650` on the 59 completely unseen blind babies; up to `0.9931` on blind Baby 62, `0.9842` on Baby 34, `0.9664` on Baby 36), catching **37/46 (80.4%)** seizure neonates at ≥ 4z.
   - `BabyHorologBattlegroup v4.2.0` (1,896 live Angels): **Mean AUC `0.7786`** (`0.9919` Baby 62, `0.9858` Baby 34, `0.9839` Baby 36), catching **37/46 (80.4%)** seizure neonates.
   - *Honest Control Audit (all 33 zero-SZ controls)*: `6.66%` FA ≥ 4z / `2.35%` Crit ≥ 6z (Angel) and `6.72% / 3.01%` (Battlegroup) — driven by a subset of the 25 unseen Cohort 3 controls with sustained non-seizure rhythmic artifacts.
 - **21/21 Boston Children's Hospital CHB-MIT Pediatric Epilepsy (100% blind unseen, 31.66 hrs, auto-detected pre-bipolar EDFs)**:

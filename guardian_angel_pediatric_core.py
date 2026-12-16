@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.3.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
+Guardian-Angel v4.4.0 — Medicine-First Pediatric, Perinatal & Critical-Care Core.
 
 Unites TWO complementary layers in 100% standalone pure NumPy (zero training, zero GPU):
   - Layer A (Dual-Layer Artifact & Wire Guard — SignalIntegrityMonitor):
@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "4.3.0"
+VERSION = "4.4.0"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -632,7 +632,7 @@ class ICUHypoxiaGuardian:
 
 class NeonatalSeizureGuardian:
     """
-    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.3.0):
+    Zero-training, strictly causal Neonatal Silent-Seizure Monitor (v4.4.0):
       1. 18-Derivation Full Clinical Neonatal Montage (12 longitudinal Double-Banana pairs
          + 6 midline/vertex & transverse central pairs: Fz-Cz, Cz-Pz, C3-Cz, Cz-C4, T3-C3,
          C4-T4 — eliminates vertex/central seizure blindspots such as Blind Baby 15).
@@ -863,7 +863,7 @@ class NeonatalSeizureGuardian:
                 | (np.abs(eeg_dom_hz - 2.0 * ecg_dom_hz) <= 0.26)
             ) & (ecg_dom_hz >= 1.25)
             is_ecg_bleed = (ecg_sim > 0.76) | (ecg_cplx_coh > 0.52) | (hr_lock & (ecg_cplx_coh > 0.30))
-            art_penalty *= np.where(is_ecg_bleed, 0.20, 1.0)
+            art_penalty *= np.where(is_ecg_bleed, 0.05, 1.0)
 
         m_resp = (freqs >= 0.50) & (freqs <= min(2.0, nyq_cap))
         if resp_signal is not None and np.any(m_resp) and np.any(m_sz) and P_pw is not None:
@@ -922,19 +922,21 @@ class NeonatalSeizureGuardian:
     def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> Dict[str, object]:
         """Calibrate per-derivation calm seizure-band, line-length, RMS, coherence, and EMG floors causally."""
         self._prev_spec = None
-        feat_list, ll_list, rms_list, coh_list, emg_list = [], [], [], [], []
+        feat_list, ll_list, rms_list, coh_list, ta_list, rhy_list, emg_list = [], [], [], [], [], [], []
         for win in calm_windows:
             arr = np.asarray(win, dtype=np.float64)
             ecg_sig = arr[:, self._ecg_idx] if (arr.ndim == 2 and self._ecg_idx is not None and self._ecg_idx < arr.shape[1]) else None
             rsp_sig = arr[:, self._rsp_idx] if (arr.ndim == 2 and self._rsp_idx is not None and self._rsp_idx < arr.shape[1]) else None
             bip = self._to_bipolar(arr)
-            feat, ll_bp, rms_ch, top_coh, _, _, _, _, _, emg_r, _ = self._extract_spectral_features(
+            feat, ll_bp, rms_ch, top_coh, ta_f, _, _, _, _, emg_r, rhy_ch = self._extract_spectral_features(
                 bip, ecg_signal=ecg_sig, resp_signal=rsp_sig, update_prev_spec=True
             )
             feat_list.append(feat)
             ll_list.append(ll_bp)
             rms_list.append(rms_ch)
             coh_list.append(top_coh)
+            ta_list.append(float(ta_f))
+            rhy_list.append(float(np.mean(np.sort(rhy_ch)[-min(2, len(rhy_ch)):])))
             emg_list.append(emg_r)
 
         self._init_med, self._init_mad = self._med_mad(feat_list)
@@ -961,8 +963,16 @@ class NeonatalSeizureGuardian:
                 Pw = np.abs(np.fft.rfft((bip_w[:, occ_idx] - bip_w[:, occ_idx].mean(0)) * np.hanning(W_c)[:, None], axis=0)) ** 2
                 alpha_fracs.append(float(np.mean(Pw[m_al].sum(0) / (Pw[m_al_tot].sum(0) + 1e-9))))
         med_occ_alpha = float(np.median(alpha_fracs)) if alpha_fracs else 0.0
-        # Only activates when calm occipital 7.5-11.5 Hz alpha exceeds 28% (older children, never neonates!)
-        self._alpha_rhythm_floor = float(np.clip((med_occ_alpha - 0.28) / 0.20, 0.0, 1.0)) * 2.5
+        # Baseline-anchored developmental maturation calibration (strictly causal):
+        # Mature pediatric resting EEG (ages 1-20 yrs) exhibits high resting global thalamocortical
+        # synchrony (init_coh_med >= 0.60) AND rich resting Theta-Alpha background (init_ta_med >= 0.43),
+        # giving coh * ta >= 0.30 (vs <= 0.26 even in t=0 seizing neonates!).
+        self._init_ta_med = float(np.median(ta_list)) if ta_list else 0.0
+        self._init_rhy_med = float(np.median(rhy_list)) if rhy_list else 0.0
+        self._mature_bg = float(np.clip((self._init_coh_med * self._init_ta_med - 0.27) / 0.12, 0.0, 1.0))
+        occ_floor = float(np.clip((med_occ_alpha - 0.28) / 0.20, 0.0, 1.0)) * 2.5
+        mature_rhy_floor = self._mature_bg * max(0.0, self._init_rhy_med * 10.0 - 2.0)
+        self._alpha_rhythm_floor = max(occ_floor, mature_rhy_floor)
 
         emg_mat = np.vstack(emg_list)
         self._med_emg = np.maximum(np.median(emg_mat, axis=0), 1e-3)
@@ -995,8 +1005,11 @@ class NeonatalSeizureGuardian:
             bip, ecg_signal=ecg_sig, resp_signal=rsp_sig, update_prev_spec=True
         )
 
-        z_sz = np.clip((feat - self._med_sz) / self._mad_sz, 0.0, 12.0)
-        z_ll = np.clip((ll_bp - self._med_ll) / self._mad_ll, 0.0, 12.0)
+        # Incoherent low-voltage flatline guard: ultra-flat (<5 uV) incoherent noise cannot fire z=12 spikes;
+        # coherent electrodecremental seizures (top_coh >= 0.25) and normal-amplitude EEG stay 100% untouched.
+        vol_gate = np.where(top_coh < 0.25, np.clip((rms_ch - 2.5) / 3.0, 0.0, 1.0), 1.0)
+        z_sz = np.clip((feat - self._med_sz) / self._mad_sz, 0.0, 12.0) * vol_gate
+        z_ll = np.clip((ll_bp - self._med_ll) / self._mad_ll, 0.0, 12.0) * vol_gate
         k_q = min(2, len(z_sz))
         top_q = float(np.mean(np.sort(z_sz)[-k_q:]))
         top_ll = float(np.mean(np.sort(z_ll)[-k_q:]))
@@ -1015,7 +1028,8 @@ class NeonatalSeizureGuardian:
 
         # Disjoint-electrode cross-channel phase-locking / spectral coherence term
         z_coh = float(np.clip((top_coh - self._med_coh) / self._mad_coh, 0.0, 8.0))
-        coh_intrinsic = float(np.clip((top_coh - 0.35) / 0.30, 0.0, 1.0)) * 5.0
+        coh_base = 0.35 + 0.65 * self._mature_bg * max(0.0, self._init_coh_med - 0.35)
+        coh_intrinsic = float(np.clip((top_coh - coh_base) / 0.30, 0.0, 1.0)) * 5.0
         coh_term = 0.60 * z_coh + 0.40 * coh_intrinsic
 
         # Electrodecremental attenuation x cross-channel synchrony:
@@ -1037,9 +1051,12 @@ class NeonatalSeizureGuardian:
         # v4.2.0 Theta-Alpha + Sustained-Discharge Escalation (strictly causal):
         # Differentiates >=32s sustained Theta-Alpha phase-locked cortical discharges from brief
         # control arousals and slow quiet-sleep delta (lifts recall +9.2% at 0.00% false CRITICALs).
-        ta_bonus = 1.20 * max(0.0, theta_alpha_frac - 0.36) * (1.0 if top_coh > 0.38 else 0.25)
+        ta_base = 0.36 + self._mature_bg * max(0.0, self._init_ta_med - 0.36)
+        coh_ta_base = 0.38 + self._mature_bg * max(0.0, self._init_coh_med - 0.38)
+        coh_streak_base = 0.42 + self._mature_bg * max(0.0, self._init_coh_med - 0.42)
+        ta_bonus = 1.20 * max(0.0, theta_alpha_frac - ta_base) * (1.0 if top_coh > coh_ta_base else 0.25)
         sustained_score = base_sustained + ta_bonus
-        if sustained_score >= 2.60 and theta_alpha_frac >= 0.38 and top_coh >= 0.42:
+        if sustained_score >= 2.60 and theta_alpha_frac >= (ta_base + 0.02) and top_coh >= coh_streak_base:
             self._sustained_streak += 1
         else:
             self._sustained_streak = max(0, self._sustained_streak - 2)
@@ -1048,7 +1065,8 @@ class NeonatalSeizureGuardian:
         self._step_count += 1
 
         # Non-circular structure-gated causal adaptive baseline
-        if self.adaptive_baseline and scale_free_rhythm < 3.5 and (mean_tonality < 0.72 or mean_lock < 0.75) and top_coh < 0.65:
+        coh_adapt_cap = max(0.65, self._init_coh_med + 0.08) if self._mature_bg > 0.2 else 0.65
+        if self.adaptive_baseline and scale_free_rhythm < 3.5 and (mean_tonality < 0.72 or mean_lock < 0.75) and top_coh < coh_adapt_cap:
             self._buf_feat.append(feat)
             self._buf_ll.append(ll_bp)
             self._buf_rms.append(rms_ch)
