@@ -260,15 +260,21 @@ class GuardianAngelMetaSupervisor:
             fast_tier = str(fast_res["tier"])
             fast_surge_z = float(fast_res["unified_z"])
 
-        # Optional per-organ raw-waveform pre-flight lead-flip & flatline guardrails
+        # Optional per-organ raw-waveform pre-flight dual-layer integrity guardrails (v2.0.0)
         organ_inversions: Dict[str, List[str]] = {}
         organ_flatlines: Dict[str, List[str]] = {}
+        organ_event_natures: Dict[str, str] = {}
+        organ_top_channels: Dict[str, str] = {}
+        organ_watcher_even_z: Dict[str, float] = {}
         if raw_organs:
             for organ, raw_win in raw_organs.items():
                 mon = self.organ_integrity.get(organ)
                 if mon is None:
                     continue
                 chk = mon.step(raw_win, check_inversions=True)
+                organ_event_natures[organ] = str(chk.get("event_nature", "NOMINAL"))
+                organ_top_channels[organ] = str(chk.get("top_channel_name", "ch0"))
+                organ_watcher_even_z[organ] = round(float(chk.get("watcher_even_z", 0.0)), 3)
                 if chk["inverted_channel_names"]:
                     organ_inversions[organ] = list(chk["inverted_channel_names"])
                 if chk["flat_channel_names"]:
@@ -305,13 +311,16 @@ class GuardianAngelMetaSupervisor:
             "fast_surge_z": round(fast_surge_z, 3),
             "organ_lead_inversions": organ_inversions,
             "organ_flatlines": organ_flatlines,
+            "organ_event_natures": organ_event_natures,
+            "organ_top_channels": organ_top_channels,
+            "organ_watcher_even_z": organ_watcher_even_z,
             "integrity_guardrail_active": bool(organ_inversions or organ_flatlines),
         }
 
 
 def run_live_experiment():
     t0 = time.time()
-    print("=== GUARDIAN-ANGEL DUAL-SPEED META-SUPERVISOR v1.4.0 (LIVE EXPERIMENT) ===")
+    print("=== GUARDIAN-ANGEL DUAL-SPEED META-SUPERVISOR v2.0.0 (LIVE EXPERIMENT) ===")
     print("Tier 1: 4 Organ Monitors (336 Clocks) | Tier 2: Meta-Astrarium (84 Clocks) + Fast Signal Integrity\n", flush=True)
     rng = np.random.default_rng(777)
 
@@ -398,7 +407,7 @@ def run_live_experiment():
     ecg_flipped[:, 0] *= -1.0
     r_m_flip = meta.step_meta(_make_hist(160, "calm"), label="meta_ecg_lead_flip", raw_organs={"cardiac": ecg_flipped})
 
-    print("[TIER 2 — DUAL-SPEED META-SUPERVISOR v1.4.0]")
+    print("[TIER 2 — DUAL-SPEED META-SUPERVISOR v2.0.0]")
     for r in (r_m_calm, r_m_neuro, r_m_shock, r_m_surge, r_m_flip):
         print(
             f"  {r['label']:<22s} | tier={r['meta_tier']:<8s} uz={r['meta_unified_z']:5.2f} "

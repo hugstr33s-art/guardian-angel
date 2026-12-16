@@ -1,10 +1,19 @@
-# Guardian-Angel v1.6.0 — Biomedical & Signal-Integrity Research Suite
+# Guardian-Angel v2.0.0 — Biomedical & Dual-Layer Signal-Integrity Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
+
+## What's New in Guardian-Angel v2.0.0 (Dual-Layer Standalone Guts + Optional Public Horolog-312 Bridge)
+- **Upgraded Dual-Layer Guts (`guardian_angel_signal_integrity.py` v2.0.0 — 100% Pure-NumPy Standalone):**
+  - Combines **Layer 1 (Primary Signed $\mathbb{Z}_2 \times \mathbb{Z}_2$ + Per-Channel Sign Solver)** with **Layer 2 (Polarity-Even Rolling-Memory Watcher: `watcher_even_z`, `watcher_projected_drift`)** — strictly invariant to pure polarity inversions ($x \to -x$) while firing on real physical regime changes.
+  - Emits explicit **`event_nature`** (`PURE_POLARITY_FLIP`, `MIXED_FLIP_AND_REGIME`, `PHYSICAL_REGIME_SHIFT`, `FLATLINE_LEAD_OFF`, `NOMINAL`) and non-pooled **`channel_departure` / `top_channel_name`** sensor localization in `< 0.5 ms/window`.
+- **Upgraded Meta-Supervisor & 12-Angel Council Guts (`guardian_angel_meta_supervisor.py` & `guardian_angel_12_council.py` v2.0.0):**
+  - Propagates `organ_event_natures`, `organ_top_channels`, and `organ_watcher_even_z` up through the 420-clock Tier-2 Meta-Supervisor and into the 5,040-clock 12-Angel Council (`pure_flip_votes` vs. `mixed_flip_votes`).
+- **NEW Optional Public Horolog-312 Bridge (`guardian_angel_horolog_bridge.py` / `--monitor horolog`):**
+  - **100% optional & standalone-safe** — Guardian-Angel never requires downloading Horolog. For users who also install the public [Horolog 312 — Standard Edition R3](https://github.com/hugstr33s-art/horolog-312), this bridge packs any multi-channel CSV into a balanced 25-trace Horolog input and reads public `all_eyes.json` with **Layer-Separated Readout** (primary vs. watcher layers separated).
 
 ## What's New in Guardian-Angel v1.6.0 (Standalone Polarity-vs-Regime Separator & Final-Release Auto-Discovery)
 - **100% Standalone — No Horolog Download Required:** Every monitor, grouping, and subtool in `guardian-angel` remains independently distributable. `guardian_angel_signal_integrity.py` (`--monitor integrity`) runs on **pure NumPy alone**, and the full 84-clock / 4,032-clock monitors work directly with the official compiled Final Releases of Astrarium v2.3 and v4 Helic. *We used Horolog, our newest research tool, to help tune and test this edition.*

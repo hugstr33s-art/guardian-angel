@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v1.6.0 Unified Suite Launcher
+Guardian-Angel v2.0.0 Unified Suite Launcher
 Powered by Chronostic Astrarium v2.3.0 (84 Clocks), v4.0.0rc1 Helic Edition (4,032 Clocks, helic-field-2),
 and Standalone Signal Integrity & Signed-Symmetry Monitor v1.3 (Pure-NumPy).
 Single entrypoint to list, self-test, or launch any Guardian-Angel research monitor or grouping.
@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "1.6.0"
+VERSION = "2.0.0"
 ENGINE_VERSION = "2.3.0-final"
 ENGINE_V4_VERSION = "4.0.0-final (helic-field-2)"
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -26,12 +26,13 @@ MONITORS = {
     "heart":     ("Heart-Watch v0.3 Cardiac ECG (>=30Hz QRS Unified)",               ["subtools/heartwatch_cardiac/heartwatch_astrarium_v23.py"]),
     "breath":    ("Breath-Watch v0.1 Respiratory & Apnea (Unified)",                 ["subtools/breathwatch_apnea/breathwatch_astrarium_v23.py"]),
     "sepsis":    ("Sepsis-Watch v0.1 ICU Multi-Vital (Unified)",                     ["subtools/sepsiswatch_icu/sepsiswatch_astrarium_v23.py"]),
-    "integrity": ("Signal Integrity & Signed-Symmetry v1.6 (Lead-Flip + Polarity-vs-Regime + 0dB RMS)",   ["guardian_angel_signal_integrity.py"]),
+    "integrity": ("Signal Integrity v2.0 (Dual-Layer Polarity-vs-Regime + Localization + 0dB RMS)",       ["guardian_angel_signal_integrity.py"]),
     "meta":      ("Tier-2 Hierarchical Meta-Supervisor (420 Clocks + tau_coherence)",["guardian_angel_meta_supervisor.py"]),
     "squad":     ("4-Unit Collaborative Squad (1,680 / 5,712 Clocks with --v4-helic)",["guardian_angel_squad_gauntlet.py"]),
     "council":   ("12-Angel Collaborative Council (5,040 Clocks, Organ-Agnostic)",   ["guardian_angel_12_council.py"]),
     "binder":    ("3-Tier 12+1 Binder (5,124 Stock / 9,072 v4 Helic Clocks)",        ["guardian_angel_12_astrarium_binder.py"]),
     "v4-helic":  ("v4 Helic Edition (helic-field-2) Field Decoder & Severity",       ["guardian_angel_v4_helic.py"]),
+    "horolog":   ("Optional Public Horolog-312 Bridge (25-Trace Packer + Layer Readout)", ["guardian_angel_horolog_bridge.py"]),
 }
 
 

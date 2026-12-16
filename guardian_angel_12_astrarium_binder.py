@@ -287,8 +287,9 @@ def run_bidmc_5124_clock_benchmark():
     }
 
     use_v4_helic = "--v4-helic" in sys.argv[1:]
+    use_horolog = "--horolog" in sys.argv[1:]
     is_self_test = "--self-test" in sys.argv[1:]
-    raw_pids = [a for a in sys.argv[1:] if a not in ("--v4-helic", "--self-test")]
+    raw_pids = [a for a in sys.argv[1:] if a not in ("--v4-helic", "--horolog", "--self-test")]
 
     def _gen_synthetic_icu_cohort(case_id: str):
         from guardian_angel_squad_gauntlet import gen_organ_frame
@@ -456,6 +457,23 @@ def run_bidmc_5124_clock_benchmark():
                 )
                 if vr["artifacts"]:
                     print(f"      Artifact audit: {vr['artifacts']}", flush=True)
+        if use_horolog:
+            from guardian_angel_horolog_bridge import locate_public_horolog_cli, pack_12_angels_to_horolog_25
+            h_home, h_live, h_steps, h_meta = pack_12_angels_to_horolog_25(calm_snaps, live_snaps, ANGELS_12)
+            h_cli = locate_public_horolog_cli()
+            print(
+                f"  [12 + 1 PUBLIC HOROLOG-312 BINDER BRIDGE]: packed home={tuple(h_home.shape)} live={tuple(h_live.shape)} "
+                f"(24 balanced Angel pairs + 1 Council consensus trace)",
+                flush=True,
+            )
+            if h_cli is None:
+                print(
+                    "    Public Horolog-312 CLI not detected locally (100% standalone mode OK). "
+                    "Optional: https://github.com/hugstr33s-art/horolog-312",
+                    flush=True,
+                )
+            else:
+                print(f"    Public Horolog-312 CLI detected at: {h_cli}", flush=True)
         self_test_peaks[pid] = (win_reports[0]["sev3"]["unified_z"], win_reports[1]["sev3"]["unified_z"])
         print("", flush=True)
     if is_self_test:

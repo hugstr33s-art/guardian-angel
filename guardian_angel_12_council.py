@@ -130,6 +130,8 @@ def _step_shard_stage(stage_name, stage_frames, seed, adapt_allowed):
             "family": unit["cfg"]["family"],
             "lead_inversions": rm.get("organ_lead_inversions", {}),
             "flatlines": rm.get("organ_flatlines", {}),
+            "event_natures": rm.get("organ_event_natures", {}),
+            "top_channels": rm.get("organ_top_channels", {}),
             "fast_surge_z": rm.get("fast_surge_z", 0.0),
         }
     return out
@@ -194,7 +196,14 @@ def council_arbiter_12(res_map: dict) -> dict:
         verdict = f"COUNCIL_REBOUND_WATCH ({rebound_votes}/12 Multi-Organ Rebound)"
         broadcast = "REBOUND_WATCH (FREEZE_ADAPT)"
     elif inv_votes >= maj:
-        verdict = f"COUNCIL_LEAD_INVERSION_ALERT ({inv_votes}/12 Silent Lead-Flip Consensus)"
+        _pure_v = sum(1 for r in rs if "PURE_POLARITY_FLIP" in r.get("event_natures", {}).values())
+        _mixed_v = sum(1 for r in rs if "MIXED_FLIP_AND_REGIME" in r.get("event_natures", {}).values())
+        if _mixed_v >= 3:
+            verdict = f"COUNCIL_MIXED_FLIP_AND_REGIME ({_mixed_v}/12 Flip + Real Shift)"
+        elif _pure_v >= maj:
+            verdict = f"COUNCIL_PURE_LEAD_INVERSION ({_pure_v}/12 Pure Lead-Flip Consensus)"
+        else:
+            verdict = f"COUNCIL_LEAD_INVERSION_ALERT ({inv_votes}/12 Silent Lead-Flip Consensus)"
         broadcast = "SENSOR_INTEGRITY_GUARD (FREEZE_ADAPT)"
     else:
         verdict = f"COUNCIL_CALM ({t2_act}/12 T2 active)"
@@ -210,6 +219,8 @@ def council_arbiter_12(res_map: dict) -> dict:
         "gr_votes": gr_votes,
         "inv_votes": inv_votes,
         "flat_votes": flat_votes,
+        "pure_flip_votes": sum(1 for r in rs if "PURE_POLARITY_FLIP" in r.get("event_natures", {}).values()),
+        "mixed_flip_votes": sum(1 for r in rs if "MIXED_FLIP_AND_REGIME" in r.get("event_natures", {}).values()),
     }
 
 

@@ -42,7 +42,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "1.6.0"
+VERSION = "2.0.0"
 DEFAULT_LAGS = (1, 2, 4, 8, 12, 16, 24, 32)
 EPS = 1e-12
 
@@ -467,6 +467,9 @@ class SignalIntegrityMonitor:
         self.base_level_mad: float = 0.35
         self.base_parity_med: float = 0.0
         self.base_parity_mad: float = 0.06
+        self.base_even_med: float = 0.0
+        self.base_even_mad: float = 0.08
+        self._prev_even_vec: Optional[np.ndarray] = None
         self._consec_elevated: int = 0
         self._consec_high: int = 0
         self._consec_inv: int = 0
@@ -507,7 +510,7 @@ class SignalIntegrityMonitor:
         self.ref_sig = self._mean_signature(sigs)
 
         if len(sigs) >= 2:
-            loo_rms, loo_lvl, loo_par = [], [], []
+            loo_rms, loo_lvl, loo_par, loo_even = [], [], [], []
             for i in range(len(sigs)):
                 others = [sigs[j] for j in range(len(sigs)) if j != i]
                 ref_i = self._mean_signature(others)
@@ -515,17 +518,22 @@ class SignalIntegrityMonitor:
                 loo_rms.append(cmp_i["rms_scores"]["repeat"])
                 loo_lvl.append(self._compute_level_drift(sigs[i]))
                 loo_par.append(cmp_i["parity_shift"])
+                loo_even.append(cmp_i["even_repeat_rms"])
             self.base_rms_med = float(np.median(loo_rms))
             self.base_rms_mad = float(max(0.10, 1.4826 * np.median(np.abs(np.asarray(loo_rms) - self.base_rms_med))))
             self.base_level_med = float(np.median(loo_lvl))
             self.base_level_mad = float(max(0.30, 1.4826 * np.median(np.abs(np.asarray(loo_lvl) - self.base_level_med))))
             self.base_parity_med = float(np.median(loo_par))
             self.base_parity_mad = float(max(0.05, 1.4826 * np.median(np.abs(np.asarray(loo_par) - self.base_parity_med))))
+            self.base_even_med = float(np.median(loo_even))
+            self.base_even_mad = float(max(0.06, 1.4826 * np.median(np.abs(np.asarray(loo_even) - self.base_even_med))))
         else:
             self.base_rms_med, self.base_rms_mad = 0.0, 0.12
             self.base_level_med, self.base_level_mad = 0.0, 0.35
             self.base_parity_med, self.base_parity_mad = 0.0, 0.06
+            self.base_even_med, self.base_even_mad = 0.0, 0.08
 
+        self._prev_even_vec = None
         self._consec_elevated = 0
         self._consec_high = 0
         self._consec_inv = 0
@@ -717,14 +725,27 @@ class SignalIntegrityMonitor:
             ch_vals.append((val, ci, cname))
         top_val, top_idx, top_name = max(ch_vals, key=lambda t: t[0]) if ch_vals else (0.0, 0, "ch0")
 
+        # Layer-2 Secondary Polarity-Even Rolling Watcher (strictly invariant to pure x -> -x flips)
+        even_repeat_rms = float(cmp["even_repeat_rms"])
+        watcher_even_z = max(0.0, (even_repeat_rms - self.base_even_med) / self.base_even_mad)
+        cur_even_vec = (
+            np.concatenate([cur_a.even_corr.ravel(), cur_a.odd_cross.ravel()])
+            if cur_a.even_corr.size > 0 else np.zeros(1, dtype=np.float64)
+        )
+        if self._prev_even_vec is not None and self._prev_even_vec.shape == cur_even_vec.shape:
+            watcher_projected_drift = float(np.sqrt(np.mean((cur_even_vec - self._prev_even_vec) ** 2)))
+        else:
+            watcher_projected_drift = 0.0
+        self._prev_even_vec = cur_even_vec.copy()
+
         if cur_sig.flat_channels:
             event_nature = "FLATLINE_LEAD_OFF"
         elif inv["inversion_detected"]:
-            if inv["residual_rms"] <= max(self.base_rms_med + 2.5 * self.base_rms_mad, 0.25 * rms_repeat):
+            if watcher_even_z < 2.2 or inv["residual_rms"] <= max(self.base_rms_med + 2.5 * self.base_rms_mad, 0.25 * rms_repeat):
                 event_nature = "PURE_POLARITY_FLIP"
             else:
                 event_nature = "MIXED_FLIP_AND_REGIME"
-        elif tier in ("ELEVATED", "HIGH"):
+        elif tier in ("ELEVATED", "HIGH") or (watcher_even_z >= 3.0 and unified_z >= 1.6):
             event_nature = "PHYSICAL_REGIME_SHIFT"
         else:
             event_nature = "NOMINAL"
@@ -735,8 +756,10 @@ class SignalIntegrityMonitor:
             "unified_z": unified_z,
             "combined_score": combined_score,
             "rms_repeat": rms_repeat,
-            "even_repeat_rms": cmp["even_repeat_rms"],
+            "even_repeat_rms": even_repeat_rms,
             "odd_polarity_rms": cmp["odd_polarity_rms"],
+            "watcher_even_z": watcher_even_z,
+            "watcher_projected_drift": watcher_projected_drift,
             "level_drift": level_drift,
             "rms_z": rms_z,
             "level_z": level_z,
