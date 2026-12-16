@@ -1,0 +1,134 @@
+{
+  "runtime_sec": 61.99,
+  "part1_blind_skab_34": {
+    "roc_auc_mean": 0.841,
+    "roc_auc_median": 0.8888,
+    "pr_auc_mean": 0.7092,
+    "pr_auc_median": 0.7402,
+    "null_control_shuffled_auc_mean": 0.5042,
+    "blind_0_256_guard_flagged": [
+      [
+        "other/13.csv",
+        0,
+        [
+          "vibration",
+          "hydraulic"
+        ]
+      ],
+      [
+        "other/2.csv",
+        152,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "other/7.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "valve1/0.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "valve1/10.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "valve1/13.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "valve1/5.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ],
+      [
+        "valve2/1.csv",
+        0,
+        [
+          "thermal"
+        ]
+      ]
+    ],
+    "mid_fault_50pct_guard_caught": "16/33",
+    "full_100pct_in_fault_self_guard_caught": "5/33",
+    "full_100pct_in_fault_fleet_prior_caught": "33/33"
+  },
+  "part2_adversarial_and_snr": {
+    "pure_flip_clean_rejection": "29/34",
+    "flatline_caught": "34/34",
+    "stealth_mixed_attack_caught": "34/34",
+    "snr_roc_auc_median": {
+      "clean": 0.8888,
+      "20dB": 0.8832,
+      "10dB": 0.8897,
+      "3dB": 0.9065,
+      "0dB": 0.9068
+    },
+    "snr_roc_auc_mean": {
+      "clean": 0.841,
+      "20dB": 0.8416,
+      "10dB": 0.8489,
+      "3dB": 0.8682,
+      "0dB": 0.8645
+    }
+  },
+  "part3_vectorized_real_skab": {
+    "roc_auc_mean": 0.8506,
+    "roc_auc_median": 0.8775,
+    "real_1k_8ch_single_core_ms": 8.66,
+    "real_1k_8ch_single_core_hz": 115.54
+  },
+  "part4_anomaly_free_audit": {
+    "0.0": {
+      "total_windows": 568,
+      "high_pct": 95.42,
+      "elevated_pct": 2.11,
+      "tiers": {
+        "CALM": 2,
+        "WATCH": 12,
+        "ELEVATED": 12,
+        "HIGH": 542
+      }
+    },
+    "0.03": {
+      "total_windows": 568,
+      "high_pct": 79.23,
+      "elevated_pct": 12.32,
+      "tiers": {
+        "CALM": 3,
+        "WATCH": 13,
+        "ELEVATED": 70,
+        "HIGH": 450,
+        "SENSOR_ALERT": 32
+      }
+    },
+    "0.08": {
+      "total_windows": 568,
+      "high_pct": 26.41,
+      "elevated_pct": 35.21,
+      "tiers": {
+        "CALM": 9,
+        "WATCH": 26,
+        "SENSOR_ALERT": 183,
+        "ELEVATED": 200,
+        "HIGH": 150
+      }
+    }
+  }
+}
