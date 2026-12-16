@@ -1,4 +1,4 @@
-# Guardian-Angel v2.9.0
+# Guardian-Angel v2.9.1
 
 **A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
@@ -75,7 +75,7 @@ Every monitor reports both a **severity tier** and an **artifact/event classific
 | **`ELEVATED`** | Sustained multi-window departure (`unified_z >= 2.20` for 2+ windows). |
 | **`HIGH`** | High-confidence sustained departure (`unified_z >= 3.00` for 2+ windows). |
 | **`PURE_POLARITY_FLIP`** | Lead/sensor polarity was inverted ($x \to -x$) with no underlying physical regime break (sensor/wiring issue). |
-| **`FLATLINE_LEAD_OFF`** | Sensor disconnected or stuck flat (hardware/lead-off issue). |
+| **`FLATLINE_LEAD_OFF`** | Signal went dead flat — **on human/medical monitors ALWAYS check the patient first** (can mean cardiac arrest or apnea), then verify sensor/leads. |
 | **`SIGNAL_DROPOUT_NAN`** | `>= 25%` missing/corrupted packets (`NaN`/`Inf`) in a channel (never crashes or emits `NaN` scores). |
 | **`PHYSICAL_REGIME_SHIFT`** | Genuine physical/physiological change in signal dynamics. |
 | **`MIXED_FLIP_AND_REGIME`** | Both a lead inversion *and* a real physical regime shift occurred together. |
@@ -196,6 +196,7 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 <details>
 <summary><strong>Detailed Version History (v2.9.0 down to v1.3.0)</strong></summary>
 
+- **v2.9.1:** Repo-wide safety audit & universal hard-limit protection across **all 43 divisions**: added `DEFAULT_LIFE_SAFETY_BOUNDS` (`enforce_hard_bounds=True`) to `UniversalDomainMonitor` & `NDomainMetaBus` (covering HR/FHR/SpO2/Resp/EtCO2/BP/ICP/CPP/Glucose/Temp/CO/O2/CH4/H2S/CO2/Vaccine-ColdChain/Water-pH/Turbidity/Battery-GPU thermal runaway) running *before* `FLATLINE_LEAD_OFF` so pinned-flat lethal values are never masked as sensor alerts; added `CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT` to `ICUHypoxiaGuardian`; removed `<50 / >220` FHR clipping from legacy Watchmaker CTG loaders.
 - **v2.9.0:** Upgraded `guardian_angel_pediatric_core.py` to **Medicine-First Fatal-Extreme & Coupled Mother+Baby Protection**: added `MaternalFetalGuardian` (mother's HR/BP/SpO2/Temp + baby's CTG + Maternal-Fetal HR Coincidence trap), fatal `CRITICAL` overrides for BOTH `0 bpm`/severe bradycardia AND extreme high BPM (fetal SVT `>= 200`, infant `>= 220`, child `>= 180`, adult `>= 160` — never clipped to `NaN`), and age-adjusted PALS/PEWS norms.
 - **v2.8.0:** Introduced `guardian_angel_pediatric_core.py` (`BirthGuardian` + `ICUHypoxiaGuardian`) uniting One-Sided Physiological Home-Anchors with Dual-Layer Wire/Dropout Guards, plus reproducible `benchmark_v28_pediatric_proof.py` proven across 601 real PhysioNet hospital recordings (`0.7587` CTU-UHB severe acidemia ROC-AUC with `6.5×` top-vs-bottom quartile risk gap; `0.9767` BIDMC ICU hypoxia ROC-AUC catching `9/9` already-hypoxic-at-minute-0 patients). Wired into `guardian_angel_suite.py` and `run_all_self_tests.py` (**10/10 standalone tests passing**).
 - **v2.7.0:** Expanded to **43 Total Divisions (242 simultaneous channels)** by adding `guardian_angel_human_ai_safety.py`: 4 Public-Health/Disaster/Indoor divisions (`epidemic-watch`, `ocean-watch`, `hazard-net-watch`, `indoor-safety-watch`), 4 Extreme-Human/Responder divisions (`mine-watch`, `lifesupport-watch`, `responder-watch`, `elder-watch`), and 4 AI Safety & Continuity divisions (`ai-runtime-watch`, `ai-hardware-watch`, `embodied-ai-watch`, `ai-memory-watch`). Verified 9/9 standalone core tests.

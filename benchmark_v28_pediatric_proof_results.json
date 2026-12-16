@@ -7,8 +7,8 @@
     "valid_scored": 540,
     "dropped_probe_loss": 8,
     "total_raw_samples": 9753177,
-    "elapsed_sec": 10.02,
-    "ms_per_birth": 18.15,
+    "elapsed_sec": 10.03,
+    "ms_per_birth": 18.16,
     "severe_acidemia_n": 42,
     "clinical_acidemia_n": 101,
     "low_apgar5_n": 46,
@@ -42,21 +42,21 @@
     "patients_found": 53,
     "patients_scored": 53,
     "load_errors": 0,
-    "elapsed_sec": 2.08,
-    "ms_per_patient": 39.18,
+    "elapsed_sec": 2.05,
+    "ms_per_patient": 38.66,
     "hypoxic_patients_SpO2_le_92": 10,
     "already_hypoxic_at_minute_0": 9,
     "already_hypoxic_caught_by_ICUHypoxiaGuardian": 9,
     "roc_auc_hypoxia_SpO2_le_92": 0.9767,
     "shuffled_null_mean_auc": 0.5036,
     "ever_ELEVATED_or_HIGH_sensitivity": 1.0,
-    "ever_ELEVATED_or_HIGH_specificity": 0.907,
+    "ever_ELEVATED_or_HIGH_specificity": 0.8605,
     "ever_HIGH_sensitivity": 0.8,
-    "ever_HIGH_specificity": 0.9535
+    "ever_HIGH_specificity": 0.907
   },
   "nifeadb_1000hz_fetal_ecg": {
     "recordings_loaded": 3,
-    "elapsed_sec": 0.036,
+    "elapsed_sec": 0.02,
     "samples": [
       {
         "file": "ARR_01.hea",

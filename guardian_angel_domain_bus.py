@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.6.0"
+VERSION = "2.9.1"
 
 
 def save_healthy_envelope(envelope: Dict[str, object], path: Path) -> Path:
@@ -44,6 +44,88 @@ def load_healthy_envelope(path: Path) -> Dict[str, object]:
     """Load a previously saved healthy-fleet reference envelope JSON."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
+
+
+
+# Universal real-world life-safety hard bounds (crit_low, crit_high) matched by canonical channel name.
+# Enforced when `enforce_hard_bounds=True` BEFORE FLATLINE_LEAD_OFF / SENSOR_ALERT so a flatlined
+# lethal reading (0 bpm, 200 ppm CO, 88% SpO2, 45 mg/dL glucose, 28 mmHg ICP, 15°C vaccine fridge)
+# is NEVER masked as "just a wire"!
+DEFAULT_LIFE_SAFETY_BOUNDS: Dict[str, Tuple[Optional[float], Optional[float]]] = {
+    # Cardiac & Fetal Heart Rate (BOTH 0/bradycardia AND lethal high BPM!)
+    "hr": (40.0, 160.0),
+    "pulse": (40.0, 160.0),
+    "m_hr": (45.0, 160.0),
+    "fhr": (80.0, 200.0),
+    # Oxygenation & Respiration (apnea / hypoxia / extubation!)
+    "spo2": (90.0, None),
+    "m_spo2": (92.0, None),
+    "resp": (6.0, 45.0),
+    "rr": (6.0, 45.0),
+    "etco2": (15.0, 60.0),
+    # Blood Pressure, Brain Pressure, Glucose & Core Temp
+    "sbp": (80.0, 180.0),
+    "abp_sys": (80.0, 180.0),
+    "m_sbp": (85.0, 160.0),
+    "dbp": (40.0, 110.0),
+    "m_dbp": (40.0, 110.0),
+    "map": (60.0, 130.0),
+    "icp": (None, 20.0),
+    "cpp": (50.0, None),
+    "glucose": (54.0, 300.0),
+    "cgm": (54.0, 300.0),
+    "temp_c": (35.0, 40.0),
+    "core_temp_c": (35.0, 40.0),
+    # Toxic Gas, Mine, Confined Space, School/Elder Indoor Air
+    "co_ppm": (None, 50.0),
+    "co": (None, 50.0),
+    "o2_pct": (19.5, None),
+    "ch4_lel": (None, 1.0),
+    "ch4_pct": (None, 1.0),
+    "h2s_ppm": (None, 10.0),
+    "co2_ppm": (None, 5000.0),
+    # Child-Protecting Infrastructure (Vaccines, Water, Thermal Runaway)
+    "coldchain_temp_c": (2.0, 8.0),
+    "fridge_temp_c": (2.0, 8.0),
+    "water_ph": (6.5, 8.5),
+    "ph": (6.5, 8.5),
+    "turbidity_ntu": (None, 4.0),
+    "cell_temp_c": (None, 60.0),
+    "gpu_temp_c": (None, 95.0),
+    "die_temp_c": (None, 95.0),
+}
+
+
+def check_hard_safety_bounds(
+    window: np.ndarray,
+    channel_names: Sequence[str],
+    custom_bounds: Optional[Dict[str, Tuple[Optional[float], Optional[float]]]] = None,
+) -> List[str]:
+    """Return list of breached hard life-safety limits (low or high) on real-unit telemetry."""
+    bounds = dict(DEFAULT_LIFE_SAFETY_BOUNDS)
+    if custom_bounds:
+        for k, v in custom_bounds.items():
+            bounds[k.strip().lower()] = v
+    arr = np.asarray(window, dtype=np.float64)
+    if arr.ndim == 1:
+        arr = arr[:, None]
+    breaches: List[str] = []
+    for i, ch in enumerate(channel_names):
+        if i >= arr.shape[1]:
+            break
+        key = ch.strip().lower()
+        if key not in bounds:
+            continue
+        lo, hi = bounds[key]
+        col = arr[:, i]
+        fin = col[np.isfinite(col)]
+        if fin.size == 0:
+            continue
+        if lo is not None and float(np.mean(fin <= lo)) >= 0.25:
+            breaches.append(f"{ch}<={lo} (min={float(np.min(fin)):.1f})")
+        if hi is not None and float(np.mean(fin >= hi)) >= 0.25:
+            breaches.append(f"{ch}>={hi} (max={float(np.max(fin)):.1f})")
+    return breaches
 
 
 @dataclass(frozen=True)
@@ -71,10 +153,14 @@ class UniversalDomainMonitor:
         spec: DomainSpec,
         channel_names: Optional[Sequence[str]] = None,
         ema_alpha: Optional[float] = None,
+        enforce_hard_bounds: bool = False,
+        hard_bounds: Optional[Dict[str, Tuple[Optional[float], Optional[float]]]] = None,
     ):
         self.spec = spec
         self.channel_names = tuple(channel_names) if channel_names else spec.channels
         alpha = spec.ema_alpha if ema_alpha is None else float(ema_alpha)
+        self.enforce_hard_bounds = bool(enforce_hard_bounds)
+        self.hard_bounds = hard_bounds
         self.monitor = SignalIntegrityMonitor(
             channel_names=list(self.channel_names),
             ema_alpha=alpha,
@@ -139,6 +225,10 @@ class UniversalDomainMonitor:
                 fleet_shift_sigma = float(np.max(f_shifts)) if f_shifts.size else 0.0
                 fleet_mismatch = bool(fleet_shift_sigma >= 3.0)
 
+        startup_breaches = (
+            check_hard_safety_bounds(np.vstack(wins), self.channel_names, self.hard_bounds)
+            if self.enforce_hard_bounds else []
+        )
         reasons: List[str] = []
         if max_shift_sigma >= 3.0:
             reasons.append("SPLIT_SHIFT")
@@ -146,6 +236,8 @@ class UniversalDomainMonitor:
             reasons.append("FLATLINE_IN_BASELINE")
         if fleet_mismatch:
             reasons.append("FLEET_PRIOR_MISMATCH")
+        if startup_breaches:
+            reasons.append("STARTUP_HARD_LIMIT_BREACH")
 
         contaminated = bool(reasons)
         self.baseline_audit = {
@@ -168,11 +260,20 @@ class UniversalDomainMonitor:
         arr = np.asarray(window, dtype=np.float64)
         res = self.monitor.step(arr)
         self._step_count += 1
+        breaches = (
+            check_hard_safety_bounds(arr, self.channel_names, self.hard_bounds)
+            if self.enforce_hard_bounds else []
+        )
+        if breaches:
+            res = dict(res)
+            res["tier"] = "CRITICAL"
+            res["event_nature"] = "CRITICAL_HARD_LIMIT_BREACH"
         return {
             "domain": self.spec.key,
             "title": self.spec.title,
             "field": self.spec.field_name,
             "step": self._step_count,
+            "hard_limit_breaches": breaches,
             "label": label,
             "tier": str(res["tier"]),
             "unified_z": round(float(res["unified_z"]), 3),
@@ -274,8 +375,13 @@ class NDomainMetaBus:
         lead_domain = max(per_domain.keys(), key=lambda k: float(per_domain[k]["unified_z"]))
         lead_channel = str(per_domain[lead_domain]["top_channel"])
 
-        # Bus-level verdict arbitration
-        if len(real_shift_domains) >= 2 or (len(high_domains) >= 2 and len(real_shift_domains) >= 1):
+        critical_limit_domains = [k for k, n in natures.items() if n == "CRITICAL_HARD_LIMIT_BREACH"]
+        # Bus-level verdict arbitration (CRITICAL hard life-safety breaches ALWAYS win!)
+        if len(critical_limit_domains) >= 1:
+            bus_tier = "CRITICAL"
+            verdict = f"CRITICAL_HARD_LIMIT_BREACH ({', '.join(critical_limit_domains)} — immediate life/safety limit violated)"
+            adapt_allowed = False
+        elif len(real_shift_domains) >= 2 or (len(high_domains) >= 2 and len(real_shift_domains) >= 1):
             bus_tier = "HIGH"
             verdict = f"MULTI_DOMAIN_CASCADE ({len(real_shift_domains)}/{n_dom} domains shifting; lead={lead_domain}:{lead_channel})"
             adapt_allowed = False
@@ -460,7 +566,19 @@ def run_self_test() -> None:
     # 25-trace Horolog packing check
     h, l, st, meta = pack_ndomain_to_horolog_25(s_calm, [s_flip, s_casc])
     assert h.shape == (2, 25, 128, 2) and l.shape == (4, 25, 128, 2) and meta["n_domains"] == 2
-    print(f"GUARDIAN-ANGEL v{VERSION} UNIVERSAL N-DOMAIN BUS SELF-TEST PASSED! (Calm -> Pure-Flip -> Multi-Domain Cascade + 25-trace Horolog pack)")
+    # Verify Universal Hard Life-Safety Bounds across non-pediatric domains (pinned-flat 200 ppm CO, 15C vaccine fridge, OR EtCO2=0, ICP=28)
+    rng_ls = np.random.default_rng(2910)
+    spec_safety = DomainSpec("life-safety-audit", "Life Safety Audit", "Cross-Domain", ("CO_PPM", "FRIDGE_TEMP_C", "ETCO2", "ICP"), 1.0)
+    mon_ls = UniversalDomainMonitor(spec_safety, enforce_hard_bounds=True)
+    ok_ls = [np.column_stack([2.0 + rng_ls.normal(0, 0.2, 32), 5.0 + rng_ls.normal(0, 0.1, 32), 38.0 + rng_ls.normal(0, 0.5, 32), 10.0 + rng_ls.normal(0, 0.5, 32)]) for _ in range(4)]
+    assert mon_ls.fit_baseline(ok_ls)["clean"] is True
+    # Pinned-flat 200 ppm CO (std == 0!) MUST fire CRITICAL_HARD_LIMIT_BREACH, NEVER FLATLINE_LEAD_OFF!
+    r_co = mon_ls.step(np.column_stack([np.full(32, 200.0), np.full(32, 5.0), np.full(32, 38.0), np.full(32, 10.0)]))
+    assert r_co["tier"] == "CRITICAL" and r_co["event_nature"] == "CRITICAL_HARD_LIMIT_BREACH", f"Pinned CO failed: {r_co}"
+    # Already-spoiled 15C vaccine fridge at startup -> STARTUP_HARD_LIMIT_BREACH!
+    bad_fridge = [np.column_stack([np.full(32, 2.0), np.full(32, 15.0), np.full(32, 38.0), np.full(32, 10.0)]) for _ in range(4)]
+    assert "STARTUP_HARD_LIMIT_BREACH" in mon_ls.fit_baseline(bad_fridge)["contamination_reasons"]
+    print(f"GUARDIAN-ANGEL v{VERSION} UNIVERSAL N-DOMAIN BUS SELF-TEST PASSED! (Calm -> Pure-Flip -> Cascade + Universal Hard Life-Safety Bounds + 25-trace pack)")
 
 
 if __name__ == "__main__":

@@ -362,7 +362,7 @@ def prepare_ctg_teven(sig_fhr_uc: np.ndarray, fs: float = 4.0) -> np.ndarray:
         raise ValueError(f"Expected 2D (T, 2) [FHR, UC] array, got {arr.shape}")
     arr = arr[:, :2]
     fhr = arr[:, 0]
-    bad = (~np.isfinite(fhr)) | (fhr < 50.0) | (fhr > 220.0)
+    bad = (~np.isfinite(fhr)) | (fhr < 20.0) | (fhr > 290.0)
     valid = np.where(~bad)[0]
     if len(valid) < 120:
         raise ValueError("Insufficient valid FHR samples after dropout masking.")

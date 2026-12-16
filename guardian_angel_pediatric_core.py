@@ -40,7 +40,7 @@ import numpy as np
 from guardian_angel_io import load_any_timeseries, sanitize_window_nans
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.9.0"
+VERSION = "2.9.1"
 
 # Age-adjusted PALS / PEWS reference thresholds:
 # (hr_crit_low, hr_warn_high, hr_crit_high, resp_warn_high, resp_crit_low)
@@ -466,26 +466,34 @@ class ICUHypoxiaGuardian:
         hypoxic_burden = float(np.mean(np.maximum(0.0, self.normoxic_floor - valid_spo2))) if valid_spo2.size else 0.0
 
         resp_high = False
+        resp_flag: Optional[Tuple[str, str]] = None
         if self.resp_idx is not None and self.resp_idx < arr.shape[1]:
             rr = arr[:, self.resp_idx]
-            rr_fin = rr[np.isfinite(rr) & (rr > 0.0)]
-            if rr_fin.size > 0 and float(np.median(rr_fin)) >= self.resp_warn_high:
-                resp_high = True
+            rr_fin = rr[np.isfinite(rr)]
+            if rr_fin.size > 0:
+                if float(np.mean(rr_fin <= 1.0)) >= 0.25:
+                    resp_flag = ("CRITICAL", "CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT")
+                elif float(np.median(rr_fin)) <= self.resp_crit_low:
+                    resp_flag = ("CRITICAL", "CRITICAL_SEVERE_RESP_DEPRESSION")
+                elif float(np.median(rr_fin)) >= self.resp_warn_high:
+                    resp_high = True
 
         if hr_flag is not None:
             tier, nature = hr_flag
+        elif resp_flag is not None:
+            tier, nature = resp_flag
         elif valid_spo2.size == 0:
             tier = "CHECK_PATIENT_AND_PROBE"
             nature = "SPO2_SIGNAL_LOSS_CHECK_PATIENT_FIRST"
-        elif int_res["event_nature"] in ("SIGNAL_DROPOUT_NAN", "FLATLINE_LEAD_OFF", "PURE_POLARITY_FLIP"):
-            tier = "SENSOR_ALERT"
-            nature = str(int_res["event_nature"])
         elif min_spo2 <= 90.0 or hypoxic_burden >= 3.0:
             tier = "HIGH"
             nature = "HYPOXIC_DETERIORATION"
         elif min_spo2 <= 93.0 or hypoxic_burden >= 1.5 or (resp_high and np.isfinite(hr_max) and hr_max >= self.hr_warn_high):
             tier = "ELEVATED"
             nature = "HYPOXIC_OR_COMPENSATION_DRIFT"
+        elif int_res["event_nature"] in ("SIGNAL_DROPOUT_NAN", "FLATLINE_LEAD_OFF", "PURE_POLARITY_FLIP"):
+            tier = "SENSOR_ALERT"
+            nature = str(int_res["event_nature"])
         elif min_spo2 <= 95.0 or hypoxic_burden >= 0.5:
             tier = "WATCH"
             nature = "MILD_DESAT_WATCH"
@@ -569,6 +577,8 @@ def run_self_test() -> None:
     assert ig.step(sick_start[0])["tier"] == "HIGH"
     assert ig.step(np.column_stack([np.full(32, 235.0), np.full(32, 45.0), np.full(32, 97.0)]))["event_nature"] == "CRITICAL_EXTREME_TACHYCARDIA"
     assert ig.step(np.column_stack([np.zeros(32), np.full(32, 20.0), np.full(32, 97.0)]))["event_nature"] == "CRITICAL_ZERO_BPM_CHECK_PATIENT"
+    assert ig.step(np.column_stack([np.full(32, 125.0), np.zeros(32), np.full(32, 96.0)]))["event_nature"] == "CRITICAL_APNEA_ZERO_RESP_CHECK_PATIENT"
+    assert ig.step(np.column_stack([np.full(32, 130.0), np.full(32, 32.0), np.full(32, 88.0)]))["tier"] == "HIGH"
 
     print(
         f"GUARDIAN-ANGEL v{VERSION} MEDICINE-FIRST PEDIATRIC & MATERNAL-FETAL CORE SELF-TEST PASSED! "
