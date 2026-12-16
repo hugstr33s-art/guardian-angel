@@ -1,0 +1,87 @@
+{
+  "version": "2.8.0",
+  "disclaimer": "RESEARCH PROTOTYPE ONLY \u2014 NOT A CLINICAL OR FDA-CLEARED DEVICE.",
+  "ctu_uhb_real_births": {
+    "recordings_found": 552,
+    "load_errors": 4,
+    "valid_scored": 540,
+    "dropped_probe_loss": 8,
+    "total_raw_samples": 9753177,
+    "elapsed_sec": 9.06,
+    "ms_per_birth": 16.42,
+    "severe_acidemia_n": 42,
+    "clinical_acidemia_n": 101,
+    "low_apgar5_n": 46,
+    "roc_auc_severe_pH_le_7_05": 0.7587,
+    "roc_auc_clinical_pH_lt_7_15": 0.7033,
+    "roc_auc_low_apgar5_le_7": 0.6295,
+    "shuffled_null_mean_auc": 0.503,
+    "bottom_quartile_severe": "4/135 (3.0%)",
+    "top_quartile_severe": "26/135 (19.3%)",
+    "top_vs_bottom_quartile_ratio": 6.5,
+    "tier_ELEVATED_or_HIGH_on_severe": {
+      "tp": 33,
+      "fn": 9,
+      "fp": 241,
+      "tn": 257,
+      "sensitivity": 0.7857,
+      "specificity": 0.5161,
+      "alert_rate": 0.5074
+    },
+    "tier_HIGH_on_severe": {
+      "tp": 23,
+      "fn": 19,
+      "fp": 74,
+      "tn": 424,
+      "sensitivity": 0.5476,
+      "specificity": 0.8514,
+      "alert_rate": 0.1796
+    }
+  },
+  "bidmc_real_icu": {
+    "patients_found": 53,
+    "patients_scored": 53,
+    "load_errors": 0,
+    "elapsed_sec": 1.84,
+    "ms_per_patient": 34.68,
+    "hypoxic_patients_SpO2_le_92": 10,
+    "already_hypoxic_at_minute_0": 9,
+    "already_hypoxic_caught_by_ICUHypoxiaGuardian": 9,
+    "roc_auc_hypoxia_SpO2_le_92": 0.9767,
+    "shuffled_null_mean_auc": 0.5036,
+    "ever_ELEVATED_or_HIGH_sensitivity": 1.0,
+    "ever_ELEVATED_or_HIGH_specificity": 0.907,
+    "ever_HIGH_sensitivity": 0.8,
+    "ever_HIGH_specificity": 0.9535
+  },
+  "nifeadb_1000hz_fetal_ecg": {
+    "recordings_loaded": 3,
+    "elapsed_sec": 0.029,
+    "samples": [
+      {
+        "file": "ARR_01.hea",
+        "shape": [
+          90000,
+          6
+        ],
+        "fs_hz": 1000.0
+      },
+      {
+        "file": "ARR_02.hea",
+        "shape": [
+          90000,
+          6
+        ],
+        "fs_hz": 1000.0
+      },
+      {
+        "file": "NR_14.hea",
+        "shape": [
+          90000,
+          6
+        ],
+        "fs_hz": 1000.0
+      }
+    ]
+  }
+}

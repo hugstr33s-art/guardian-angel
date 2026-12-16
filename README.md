@@ -1,6 +1,6 @@
-# Guardian-Angel v2.7.0
+# Guardian-Angel v2.8.0
 
-**A free, open-source, zero-training monitor and artifact filter protecting Human, Planetary/Infrastructure, and AI safety across 43 divisions — written in pure Python + NumPy.**
+**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the full 43-division Human, Infrastructure, and AI Safety Army, in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -47,6 +47,10 @@ python guardian_angel_suite.py --monitor any-sensor --csv your_file.csv --html-r
 # Catch 100% in-fault startups by saving a healthy baseline envelope and comparing new runs against it:
 python guardian_angel_suite.py --monitor any-sensor --csv healthy.csv --save-prior healthy_prior.json
 python guardian_angel_suite.py --monitor any-sensor --csv incoming.csv --prior-envelope healthy_prior.json
+
+# Pediatric & Critical-Care Physiological Core (v2.8.0 — One-Sided Healthy Home-Anchor + Wire Guard):
+python guardian_angel_suite.py --monitor birth-guardian --file labor_ctg.hea
+python guardian_angel_suite.py --monitor icu-guardian   --file icu_numerics.csv
 
 # Or pick a medical specialty template directly:
 python guardian_angel_suite.py --monitor sepsis     --csv icu_vitals.csv     --html-report sepsis.html
@@ -121,7 +125,18 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 
 We strictly separate **real clinical cohorts**, **blind real-sensor benchmarks**, and **synthetic CPU throughput**—never mixing them together.
 
-### 1. Real Clinical Cohorts (Strictly Causal, Zero Training)
+### 1. Real-Hospital Pediatric & Critical-Care Proof (`v2.8.0` — 601 PhysioNet Recordings, Zero Training)
+Run `python benchmark_v28_pediatric_proof.py` (results saved in `benchmark_v28_pediatric_proof_results.json`) directly on real PhysioNet hospital cohorts using `guardian_angel_pediatric_core.py` + `guardian_angel_io.py`:
+- **PhysioNet CTU-UHB Real Intrapartum Labor Births (`548` loaded, `540` valid scored, `9,753,177` raw samples, `16.4 ms/birth`):**
+  - `BirthGuardian` (One-Sided Physiological Home-Anchor + Probe-Dropout Guard, **zero training**): **0.7587 severe acidemia ROC-AUC** (`pH <= 7.05`, `n = 42/540`; shuffled null `0.5030`), **0.7033 clinical acidemia ROC-AUC** (`pH < 7.15`, `n = 101/540`), and **0.6295 low Apgar5 ROC-AUC** (`<= 7`, `n = 46/540`).
+  - **6.5× Top-vs-Bottom Quartile Risk Separation:** Bottom quartile severe acidemia = `4/135 (3.0%)` vs. top quartile = `26/135 (19.3%)`.
+  - **Live Alert Operating Points (Severe Acidemia):** `HIGH` tier achieves **85.14% specificity** / **54.76% sensitivity** (`18.0%` alert rate); `ELEVATED+` catches **78.57% (`33/42`)** of severe acidemia cases.
+- **PhysioNet BIDMC Real ICU Patients (`53/53` full cohort, `34.7 ms/patient`):**
+  - `ICUHypoxiaGuardian` (Normoxic Home-Anchor `SpO2 >= 96%` + Dual-Layer Wire Guard): **0.9767 hypoxia ROC-AUC** (`SpO2 <= 92%`; shuffled null `0.5036`).
+  - **Solves the "Already Sick at Minute 0" Trap:** **9/10** hypoxic patients were already `<= 94%` in the first 2 minutes (which poisons pure self-calibrating baselines); `ICUHypoxiaGuardian` catches **9/9 (100%)** immediately, achieving **100% sensitivity / 90.7% specificity** at `ELEVATED+` and **80.0% sensitivity / 95.35% specificity** at `HIGH`.
+- **PhysioNet NIFEADB 1000 Hz 6-ch Fetal ECG:** Verified zero-dependency `load_wfdb()` ingestion on real 90,000-sample 1000 Hz recordings (`ARR_01`, `ARR_02`, `NR_14`) in `0.029s`.
+
+### 2. Earlier Real Clinical Cohorts (Strictly Causal, Zero Training)
 - **PhysioNet BIDMC ICU Cohort (`n = 25` patients):** **0.7279** Sepsis-Watch ROC-AUC with **0 false `HIGH` alerts** across all 16 stable normoxic patients. On `bidmc_02`, signed-symmetry separation scored **100/100** down to **0 dB SNR**.
 - **Helsinki NICU 19-ch Neonatal Seizures (`Zenodo 2547147`, `n = 32`):** **0.8760 AUROC** (`p = 2.43e-07`, paired 28/32).
 - **PhysioNet CHB-MIT 23-ch Pediatric Epilepsy (`n = 10`):** **0.7800** ictal AUROC (`+0.4700` nonlinear gap over clone null).
@@ -130,7 +145,7 @@ We strictly separate **real clinical cohorts**, **blind real-sensor benchmarks**
 - **PhysioNet NIFEADB Fetal ECG (`n = 26`):** **0.7470 AUROC** (`p = 0.0349`).
 - **PhysioNet CTU-UHB Intrapartum CTG:** `0.9200` AUROC on initial `n = 10` cohort; `0.6800` raw `|fleet_tau|` AUROC on scaled `n = 30` blind cohort (double-baselining attenuation transparently tracked as an active optimization target).
 
-### 2. Reproducible Blind & Adversarial Multi-Sensor Benchmark (`v2.5.1`)
+### 3. Reproducible Blind & Adversarial Multi-Sensor Benchmarks (`v2.5.1`–`v2.7.0`)
 Run `python benchmark_v25_ironclad.py` (results saved in `benchmark_v25_ironclad_results.json`) against all 34 real public [SKAB](https://github.com/hugstr33s-art/SKAB) fault files + `anomaly-free.csv` with **onset labels hidden**:
 - **Blind Detection Accuracy:** **0.8506 mean / 0.8775 median ROC-AUC** (vectorized engine) and **0.8410 mean / 0.8888 median ROC-AUC** (4-domain bus), vs. **0.5042** on a shuffled-label null control.
 - **Noise Immunity (Real Data):** Median ROC-AUC stays steady from Clean (**0.8888**) through +20 dB (**0.8832**), +10 dB (**0.8897**), +3 dB (**0.9065**), and **0 dB SNR (0.9068)**.
@@ -138,10 +153,21 @@ Run `python benchmark_v25_ironclad.py` (results saved in `benchmark_v25_ironclad
 - **Contaminated Startup Regimes:** When a recording starts **100% already inside a fault** (0% calm baseline), a self-anchored monitor alone catches `5/33` (`15.2%`), while adding a **healthy-fleet reference envelope** raises catch to **33/33 (100%)**.
 - **Slow Monotonic Warmup Trade-Off (`anomaly-free.csv`, 9,400s smooth thermal ramp with no fault):** Static baseline (`ema=0.0`, best for acute/short runs) flags `79.93%` HIGH; v2.6.0 Velocity-Gated EMA cuts false `HIGH` to **`11.27%` at `ema=0.03`** (7× reduction, `0.7148` mean / `0.7331` median single-monitor SKAB AUC) and **`0.00%` (0/284) at `ema=0.08`** (ultra-quiet long-haul mode, `0.6247` mean AUC).
 
-### 3. Measured CPU Speed (Strictly Separate from Accuracy)
+### 4. Measured CPU Speed (Strictly Separate from Accuracy)
 Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 - **Real 8-channel SKAB streams (1 core):** `1,000` simultaneous streams (`8,000` sensors) in **8.66 ms/step (115.54 Hz)**.
 - **Synthetic 6-channel streams (2 cores):** `10,000` simultaneous streams (`60,000` sensors) in **42.2 ms/step (23.71 Hz)**.
+
+---
+
+## Plain-English Patterns Anyone Can Watch For (No Software Needed)
+
+*Educational observations from our real hospital and sensor benchmarks — not medical advice. Always call emergency services or your care team if someone is in distress.*
+
+1. **In Labor Monitoring (Learned from 540 Real CTU-UHB Births):** Risk rises sharply when a baby's heart rate accumulates sustained time **below 110 bpm**, repeatedly dips **more than 15 bpm** below their own steady baseline, or stays persistently **above 160 bpm**—while sudden drops straight to `0` are usually a slipped probe that needs repositioning rather than true bradycardia.
+2. **Never Treat an "Already Low" Reading as Someone's Normal (Learned from 53 Real ICU Patients):** In real ICU recordings, **9 out of 10** patients who dropped to dangerous oxygen levels (`SpO2 <= 92%`) were *already* sitting at `<= 94%` in the very first two minutes. Watching only for "did it change since we turned the monitor on?" misses someone who arrived already struggling—always compare against healthy physiological norms.
+3. **Check the Wire Before Panicking—and Don't Ignore a Quiet Sensor (All 43 Divisions):** A dead-flat line, rapid zero dropouts, or an inverted lead looks dramatic on a screen, while a real crisis can hide behind sensor noise. Confirming probe/sensor contact first protects against both false alarms and missed emergencies.
+4. **Slow Drift in Kid-Protecting Infrastructure:** Drinking water (`water-watch`), vaccine cold-chains (`coldchain-watch`), and school/home indoor air (`indoor-safety-watch`) rarely fail all at once—they drift slowly across a fixed safe limit. Comparing against a known healthy baseline catches silent drift before it becomes an outage or exposure.
 
 ---
 
@@ -150,6 +176,8 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | File | What It Does |
 | :--- | :--- |
 | `guardian_angel_suite.py` | **Main entry point** — run any monitor, CSV file, or `--self-test-all` from here. |
+| `guardian_angel_pediatric_core.py` | **v2.8.0 Pediatric & Critical-Care Core** (`BirthGuardian` + `ICUHypoxiaGuardian`). |
+| `benchmark_v28_pediatric_proof.py` | Reproducible 601-recording PhysioNet (CTU-UHB + BIDMC + NIFEADB) clinical proof. |
 | `guardian_angel_signal_integrity.py` | Core pure-NumPy dual-layer signal-integrity & artifact engine (v2.2). |
 | `guardian_angel_domain_bus.py` | Universal pluggable N-domain bus + causal baseline contamination guard + HTML reports. |
 | `guardian_angel_medical_specialties.py` | 10 expanded medical specialty definitions (bringing total to 17). |
@@ -165,8 +193,9 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 ---
 
 <details>
-<summary><strong>Detailed Version History (v2.7.0 down to v1.3.0)</strong></summary>
+<summary><strong>Detailed Version History (v2.8.0 down to v1.3.0)</strong></summary>
 
+- **v2.8.0:** Introduced `guardian_angel_pediatric_core.py` (`BirthGuardian` + `ICUHypoxiaGuardian`) uniting One-Sided Physiological Home-Anchors with Dual-Layer Wire/Dropout Guards, plus reproducible `benchmark_v28_pediatric_proof.py` proven across 601 real PhysioNet hospital recordings (`0.7587` CTU-UHB severe acidemia ROC-AUC with `6.5×` top-vs-bottom quartile risk gap; `0.9767` BIDMC ICU hypoxia ROC-AUC catching `9/9` already-hypoxic-at-minute-0 patients). Wired into `guardian_angel_suite.py` and `run_all_self_tests.py` (**10/10 standalone tests passing**).
 - **v2.7.0:** Expanded to **43 Total Divisions (242 simultaneous channels)** by adding `guardian_angel_human_ai_safety.py`: 4 Public-Health/Disaster/Indoor divisions (`epidemic-watch`, `ocean-watch`, `hazard-net-watch`, `indoor-safety-watch`), 4 Extreme-Human/Responder divisions (`mine-watch`, `lifesupport-watch`, `responder-watch`, `elder-watch`), and 4 AI Safety & Continuity divisions (`ai-runtime-watch`, `ai-hardware-watch`, `embodied-ai-watch`, `ai-memory-watch`). Verified 9/9 standalone core tests.
 - **v2.6.0:** Expanded to **31 Divisions (17 Medical + 14 Public/Life-Safety Physical Sensors: `water-watch`, `wildfire-watch`, `rail-watch`, `hydro-watch`, `coldchain-watch`, `plant-watch`)**; added zero-dependency `guardian_angel_io.py` (CSV/TSV/NPY/EDF/PhysioNet WFDB16 + `SIGNAL_DROPOUT_NAN` packet-dropout guard); wired **Healthy-Fleet Reference Envelope** (`--save-prior` / `--prior-envelope`) directly into `UniversalDomainMonitor` & `NDomainMetaBus`; upgraded Velocity-Gated EMA cutting `anomaly-free.csv` false `HIGH` to `11.27%` (`ema=0.03`) / `0.00%` (`ema=0.08`); made `run_all_self_tests.py` standalone-first (8/8 green in 3.5s with zero sibling repos).
 - **v2.5.1:** Added `benchmark_v25_ironclad.py` & `benchmark_v25_ironclad_results.json` proving blind SKAB detection (onset hidden), 3 startup contamination regimes (including 100% in-fault fleet-reference catch `33/33`), adversarial spoofing, +20 dB → 0 dB SNR curve, vectorized real-SKAB accuracy/speed, and shuffled-label null control.

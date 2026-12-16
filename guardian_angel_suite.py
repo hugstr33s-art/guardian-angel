@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.5.0 Unified Suite Launcher — The Guardian-Angel Army + 1 Horolog General.
-Covers 25 Divisions (17 Medical Specialties + 8 Universal Physical Sensor Divisions + Any-CSV),
+Guardian-Angel v2.8.0 Unified Suite Launcher — Pediatric Core + 43-Division Guardian-Angel Army + 1 Horolog General.
+Covers BirthGuardian, ICUHypoxiaGuardian, and 43 Divisions (17 Medical + 14 Infra + 8 Human/Public + 4 AI Safety + Any-File),
 100% standalone (pure NumPy) with optional 1-to-1 public Horolog-312 ("The General") handoff.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR CERTIFIED SAFETY DEVICE.
@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.7.0"
-ENGINE_VERSION = "2.7.0-final"
+VERSION = "2.8.0"
+ENGINE_VERSION = "2.8.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -66,6 +66,10 @@ MONITORS = {
     "ai-memory-watch":     ("AI-Memory-Watch: Long-Term Memory, Retrieval & Identity Continuity",      ["guardian_angel_human_ai_safety.py", "--division", "ai-memory-watch"]),
     "any-sensor":       ("Zero-Config Any-Sensor Monitor (CSV/TSV/NPY/EDF/WFDB + Fleet Prior)",     ["guardian_angel_sensor_domains.py"]),
     "io-loader":        ("Universal File Loader & NaN-Dropout Inspector (CSV/TSV/NPY/EDF/WFDB16)",  ["guardian_angel_io.py"]),
+    # Pediatric, Perinatal & Critical-Care Physiological Core (v2.8.0)
+    "pediatric-core":   ("Pediatric Core v2.8 Self-Test (BirthGuardian + ICUHypoxiaGuardian)",      ["guardian_angel_pediatric_core.py"]),
+    "birth-guardian":   ("BirthGuardian v2.8: Zero-Training Labor CTG (CTU-UHB 0.7587 Severe AUC)", ["guardian_angel_pediatric_core.py", "--mode", "birth"]),
+    "icu-guardian":     ("ICUHypoxiaGuardian v2.8: Normoxic-Anchor ICU (BIDMC 0.9767 Hypoxia AUC)", ["guardian_angel_pediatric_core.py", "--mode", "icu"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
     "army":             ("Guardian-Angel Army (43 Divisions / 242 Ch) + 1 Horolog General",         ["guardian_angel_army.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
@@ -84,17 +88,17 @@ MONITORS = {
 
 def main():
     ap = argparse.ArgumentParser(
-        description=f"Guardian-Angel v{VERSION} — The Guardian-Angel Army (25 Divisions) + 1 Horolog General"
+        description=f"Guardian-Angel v{VERSION} — Pediatric Core + 43-Division Army + 1 Horolog General"
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
-    ap.add_argument("--list", action="store_true", help="List all 25 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run 17/17 core suite self-test (add --full for 20/20 including groupings)")
+    ap.add_argument("--list", action="store_true", help="List all pediatric core monitors, 43 divisions, engines, and groupings")
+    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (10/10, zero external repos required)")
     ap.add_argument("--self-test-full", action="store_true", help="Run full 20/20 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (43-Division Army: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-CSV + Optional Horolog-312 General)")
+        print(f"Guardian-Angel v{VERSION} (Pediatric Core + 43-Division Army: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-File + Optional Horolog-312 General)")
         return
 
     if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):
