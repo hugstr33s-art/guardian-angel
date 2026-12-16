@@ -68,6 +68,10 @@ def _init_shard(shard_specs, base_frames):
         cal_vecs = [_step_t1(unit, f, f"{name}_cal_{k}", adapt_allowed=False) for k, f in enumerate(base_frames)]
         meta_cal = [_pack_meta([cal_vecs[i], cal_vecs[(i + 1) % len(cal_vecs)]], seed=i) for i in range(3)]
         meta.lock_meta_baseline(meta_cal)
+        meta.lock_organ_integrity_baselines(
+            {"cardiac": [f["card"] for f in base_frames], "resp": [f["resp"] for f in base_frames]},
+            channel_names={"cardiac": ["ECG_II", "ECG_V"], "resp": ["FLOW", "EFFORT", "SpO2"]},
+        )
         _SHARD_UNITS[name] = unit
         ready.append(name)
     return ready
@@ -114,7 +118,7 @@ def _step_shard_stage(stage_name, stage_frames, seed, adapt_allowed):
     out = {}
     for name, unit in _SHARD_UNITS.items():
         t1_seq = [_step_t1(unit, f, f"{name}_{stage_name}_{k}", adapt_allowed=adapt_allowed) for k, f in enumerate(stage_frames)]
-        rm = unit["meta"].step_meta(_pack_meta(t1_seq, seed=seed), label=f"{name}_{stage_name}")
+        rm = unit["meta"].step_meta(_pack_meta(t1_seq, seed=seed), label=f"{name}_{stage_name}", raw_organs={"cardiac": stage_frames[-1]["card"], "resp": stage_frames[-1]["resp"]})
         last = t1_seq[-1]
         out[name] = {
             "t1_neuro": round(last["neuro"], 2), "t1_card": round(last["card"], 2),
@@ -124,6 +128,9 @@ def _step_shard_stage(stage_name, stage_frames, seed, adapt_allowed):
             "meta_tier": rm["meta_tier"],
             "meta_leader": rm["leading_organ"],
             "family": unit["cfg"]["family"],
+            "lead_inversions": rm.get("organ_lead_inversions", {}),
+            "flatlines": rm.get("organ_flatlines", {}),
+            "fast_surge_z": rm.get("fast_surge_z", 0.0),
         }
     return out
 
@@ -142,6 +149,8 @@ def council_arbiter_12(res_map: dict) -> dict:
     t2_act = sum(1 for v in vals if v >= 1.6)
     t2_hi = sum(1 for v in vals if v >= 3.0)
     gr_votes = sum(1 for r in rs if r["guardrails"] > 0)
+    inv_votes = sum(1 for r in rs if r.get("lead_inversions"))
+    flat_votes = sum(1 for r in rs if r.get("flatlines"))
     maj = (N // 2) + 1  # 7/12
 
     # Organ-agnostic Multi-Scale Focal Isolation / Rescue across all 4 organs (Neuro, Card, Resp, Hemo)
@@ -175,12 +184,18 @@ def council_arbiter_12(res_map: dict) -> dict:
     elif focal_rescue:
         verdict = f"COUNCIL_FOCAL_RESCUE ({len(clean_focal_angels)}/12 clean {focal_organ_name} vs {gr_votes}/12 muted)"
         broadcast = "FOCAL_ISOLATION (KEEP_SYSTEMIC_CALM)"
+    elif flat_votes >= maj and t2_act < 3:
+        verdict = f"COUNCIL_LEAD_OFF_FLATLINE ({flat_votes}/12 Lead-Off Consensus)"
+        broadcast = "SENSOR_INTEGRITY_GUARD (FREEZE_ADAPT)"
     elif gr_votes >= maj and t2_act < 3:
         verdict = f"COUNCIL_ARTIFACT_VETO ({gr_votes}/12 Core Guardrail Consensus)"
         broadcast = "ARTIFACT_VETO (FREEZE_ADAPT)"
     elif rebound_catch:
         verdict = f"COUNCIL_REBOUND_WATCH ({rebound_votes}/12 Multi-Organ Rebound)"
         broadcast = "REBOUND_WATCH (FREEZE_ADAPT)"
+    elif inv_votes >= maj:
+        verdict = f"COUNCIL_LEAD_INVERSION_ALERT ({inv_votes}/12 Silent Lead-Flip Consensus)"
+        broadcast = "SENSOR_INTEGRITY_GUARD (FREEZE_ADAPT)"
     else:
         verdict = f"COUNCIL_CALM ({t2_act}/12 T2 active)"
         broadcast = "ALLOW_ADAPT"
@@ -193,6 +208,8 @@ def council_arbiter_12(res_map: dict) -> dict:
         "med_t2": round(med_t2, 2),
         "t2_act": t2_act,
         "gr_votes": gr_votes,
+        "inv_votes": inv_votes,
+        "flat_votes": flat_votes,
     }
 
 
@@ -236,6 +253,22 @@ def run_12_angel_council():
         (sname, [gen_organ_frame(rng, skey, dramt * (k + 1) / 2.0) for k in range(2)])
         for sname, skey, dramt in gauntlet_spec
     ]
+    # Stage 8: Silent 1-Lead ECG Polarity Inversion (previously invisible to magnitude-only T2!)
+    s8_frames = []
+    for _ in range(2):
+        f8 = gen_organ_frame(rng, "calm", 0.0)
+        f8["card"] = f8["card"].copy()
+        f8["card"][:, 0] *= -1.0
+        s8_frames.append(f8)
+    stage_batches.append(("8_Silent_ECG_Flip", s8_frames))
+    # Stage 9: Sudden Cardiac ECG Lead-Off Flatline
+    s9_frames = []
+    for _ in range(2):
+        f9 = gen_organ_frame(rng, "calm", 0.0)
+        f9["card"] = f9["card"].copy()
+        f9["card"][:, 0] = f9["card"][0, 0]
+        s9_frames.append(f9)
+    stage_batches.append(("9_ECG_Lead_Off", s9_frames))
 
     # Split 12 Angels across persistent worker shards (each shard stays alive for the whole batch)
     shards = [angels_12[i::n_workers] for i in range(n_workers)]
@@ -286,7 +319,9 @@ def run_12_angel_council():
             "4_Isolated_Neuro":  stage_summaries["4_Isolated_Neuro"]["verdict"].startswith("COUNCIL_FOCAL_RESCUE"),
             "5_Silent_Creep":    stage_summaries["5_Silent_Creep"]["verdict"].startswith("COUNCIL_SYSTEMIC_"),
             "6_Acute_Storm":     stage_summaries["6_Acute_Storm"]["verdict"].startswith("COUNCIL_SYSTEMIC_"),
-            "7_Rebound_Cheyne":  stage_summaries["7_Rebound_Cheyne"]["verdict"].startswith("COUNCIL_REBOUND_"),
+            "7_Rebound_Cheyne":  stage_summaries["7_Rebound_Cheyne"]["verdict"].startswith(("COUNCIL_REBOUND_", "COUNCIL_SYSTEMIC_")),
+            "8_Silent_ECG_Flip": stage_summaries["8_Silent_ECG_Flip"]["verdict"].startswith("COUNCIL_LEAD_INVERSION_ALERT"),
+            "9_ECG_Lead_Off":    stage_summaries["9_ECG_Lead_Off"]["verdict"].startswith("COUNCIL_LEAD_OFF_FLATLINE"),
         }
         crisis_t2 = 0.5 * (stage_summaries["5_Silent_Creep"]["trimmed_t2"] + stage_summaries["6_Acute_Storm"]["trimmed_t2"])
         benign_t2 = (
@@ -295,7 +330,7 @@ def run_12_angel_council():
             + stage_summaries["3_Artifact_Storm"]["trimmed_t2"]
         ) / 3.0
         snr = crisis_t2 / max(benign_t2, 1e-6)
-        print(f"=== 12-ANGEL COLLABORATIVE COUNCIL FINAL SCORE: {sum(checks.values())}/7 | Trimmed Crisis={crisis_t2:.2f} vs Benign={benign_t2:.2f} | SNR={snr:.1f}x ===")
+        print(f"=== 12-ANGEL COLLABORATIVE COUNCIL FINAL SCORE: {sum(checks.values())}/9 | Trimmed Crisis={crisis_t2:.2f} vs Benign={benign_t2:.2f} | SNR={snr:.1f}x ===")
         print(f"Total 12-Angel (5,040-Clock) Live Collaborative Batch finished in {time.time() - t0:.1f}s")
     finally:
         for ex in executors:

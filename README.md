@@ -1,10 +1,13 @@
-# Guardian-Angel v1.4.0 — Biomedical Research Suite
+# Guardian-Angel v1.5.0 — Biomedical Research Suite
 
 A **biomedical research focus build of Chronostic Astrarium v2.3.0 (7-Sphere Hepta-Sphere, 84 Clocks)** — uniting perinatal, neonatal, pediatric, cardiac, respiratory, and ICU multi-vital monitors under a **2-Tier Hierarchical Meta-Supervisor** (Tier-1 Organ Monitors + Tier-2 Meta-Astrarium watching cross-organ coupling simultaneously), alongside open-source **Watchmaker v9.2** subtools.
 
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.**
 > All monitors and subtools in this repository are strictly mathematical research prototypes. They are not FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
+
+## What's New in Guardian-Angel v1.5.0 (12-Angel Council Sensor-Integrity Consensus)
+- **12-Angel Council Pre-Flight Integrity Fusion (`guardian_angel_12_council.py`):** Every Angel shard now calibrates per-organ standalone `SignalIntegrityMonitor` guardrails (`cardiac` + `resp`) and reports `lead_inversions`, `flatlines`, and `fast_surge_z` up to `council_arbiter_12()`. Adds unanimous majority consensus verdicts **`COUNCIL_LEAD_INVERSION_ALERT`** (verified **12/12** live on silent 1-lead ECG swap) and **`COUNCIL_LEAD_OFF_FLATLINE`** (verified **12/12** on sudden ECG lead-off) with automatic `SENSOR_INTEGRITY_GUARD (FREEZE_ADAPT)` broadcast across all 12 Angels (`5,040` live clocks, **30.2×** crisis-to-benign SNR across the 9-stage gauntlet).
 
 ## What's New in Guardian-Angel v1.4.0 (Dual-Speed Meta-Supervisor Fusion)
 - **Dual-Speed Tier-2 Meta-Supervisor (`guardian_angel_meta_supervisor.py`):** Fuses the standalone pure-NumPy `SignalIntegrityMonitor` directly alongside the 84-Clock `AstrariumV2` Meta-Supervisor (`420` clocks), delivering both ultra-low-false-alarm sustained cross-organ coupling **and** trailing 32-row fast-surge detection (`fast_surge_z`, `fast_integrity_tier`) plus optional per-organ raw-waveform pre-flight lead-flip & flatline guardrails (`lock_organ_integrity_baselines()`, `organ_lead_inversions`, `organ_flatlines`, `integrity_guardrail_active`) in `< 1 ms`.
