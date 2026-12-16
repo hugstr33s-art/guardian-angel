@@ -29,7 +29,7 @@ import numpy as np
 
 from guardian_angel_signal_integrity import SignalIntegrityMonitor
 
-VERSION = "2.1.0"
+VERSION = "2.3.0"
 
 
 @dataclass(frozen=True)
@@ -68,13 +68,47 @@ class UniversalDomainMonitor:
         self._calibrated = False
         self._step_count = 0
 
-    def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> None:
-        """Strictly causal home-baseline lock using only calm initial windows."""
+    def fit_baseline(self, calm_windows: Sequence[np.ndarray]) -> Dict[str, object]:
+        """
+        Strictly causal home-baseline lock with built-in Baseline Contamination Audit.
+        Checks first-half vs. second-half mean/std stability and flat channels inside the
+        calibration set so a mid-fault startup (e.g., SKAB other/2.csv) is flagged immediately.
+        """
         if len(calm_windows) < 2:
             raise ValueError(f"{self.spec.key}: need at least 2 calm windows for baseline lock.")
-        self.monitor.fit_baseline([np.asarray(w, dtype=np.float64) for w in calm_windows])
+        wins = [np.asarray(w, dtype=np.float64) for w in calm_windows]
+        self.monitor.fit_baseline(wins)
         self._calibrated = True
         self._step_count = 0
+
+        # Causal Baseline Contamination Audit (first-half vs. second-half shift & flatline check)
+        mid = max(1, len(wins) // 2)
+        first = np.vstack(wins[:mid])
+        second = np.vstack(wins[mid:])
+        f_med = np.median(first, axis=0)
+        f_mad = np.median(np.abs(first - f_med), axis=0) * 1.4826
+        f_sd = np.maximum(np.std(first, axis=0), f_mad)
+        s_med = np.median(second, axis=0)
+        flat_chs = [
+            self.channel_names[i]
+            for i in range(first.shape[1])
+            if np.std(np.vstack(wins)[:, i]) <= 1e-12 and i < len(self.channel_names)
+        ]
+        shifts = np.abs(s_med - f_med) / np.maximum(f_sd, 1e-9)
+        max_shift_sigma = float(np.max(shifts)) if shifts.size else 0.0
+        worst_idx = int(np.argmax(shifts)) if shifts.size else 0
+        worst_ch = self.channel_names[worst_idx] if worst_idx < len(self.channel_names) else f"ch{worst_idx}"
+        contaminated = bool(max_shift_sigma >= 3.0 or len(flat_chs) > 0)
+        self.baseline_audit = {
+            "domain": self.spec.key,
+            "clean": not contaminated,
+            "contaminated": contaminated,
+            "max_split_shift_sigma": round(max_shift_sigma, 3),
+            "worst_channel": worst_ch,
+            "flat_channels": flat_chs,
+            "n_windows": len(wins),
+        }
+        return self.baseline_audit
 
     def step(self, window: np.ndarray, label: str = "") -> Dict[str, object]:
         """Evaluate one live multi-channel window causally."""
@@ -127,13 +161,24 @@ class NDomainMetaBus:
         }
         self.history: List[Dict[str, object]] = []
 
-    def fit_baselines(self, calm_by_domain: Dict[str, Sequence[np.ndarray]]) -> None:
-        """Lock strictly causal home baselines for every plugged-in domain."""
+    def fit_baselines(self, calm_by_domain: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
+        """Lock strictly causal home baselines for every plugged-in domain and return contamination audit."""
+        audits: Dict[str, Dict[str, object]] = {}
+        flagged: List[str] = []
         for key, mon in self.monitors.items():
             if key not in calm_by_domain:
                 raise KeyError(f"Missing calm baseline windows for domain '{key}'.")
-            mon.fit_baseline(calm_by_domain[key])
+            a = mon.fit_baseline(calm_by_domain[key])
+            audits[key] = a
+            if a["contaminated"]:
+                flagged.append(key)
         self.history.clear()
+        self.baseline_audit = {
+            "all_clean": len(flagged) == 0,
+            "flagged_domains": flagged,
+            "per_domain": audits,
+        }
+        return self.baseline_audit
 
     def step(self, live_by_domain: Dict[str, np.ndarray], label: str = "") -> Dict[str, object]:
         """Advance all plugged-in medical domains synchronously and issue a unified verdict."""

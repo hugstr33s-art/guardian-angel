@@ -30,7 +30,7 @@ from guardian_angel_horolog_bridge import locate_public_horolog_cli
 from guardian_angel_medical_specialties import MEDICAL_SPECIALTIES, _gen_synthetic_window
 from guardian_angel_sensor_domains import SENSOR_DIVISIONS
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 CORE_MEDICAL_7: Dict[str, DomainSpec] = {
     "nicu":   DomainSpec("nicu",   "NICU Neonatal EEG",   "Neonatology",   ("Fp1", "Fp2", "C3", "C4", "O1", "O2"), 128.0),
@@ -54,16 +54,46 @@ class GuardianAngelArmy:
     134 simultaneous channels by default, or any custom subset).
     """
 
-    def __init__(self, division_keys: Optional[Sequence[str]] = None, ema_alpha: Optional[float] = None):
-        if division_keys is None:
+    def __init__(
+        self,
+        division_keys: Optional[Sequence[str]] = None,
+        custom_specs: Optional[Sequence[DomainSpec]] = None,
+        ema_alpha: Optional[float] = None,
+    ):
+        if custom_specs is not None:
+            specs = list(custom_specs)
+        elif division_keys is None:
             specs = list(ARMY_25_DIVISIONS.values())
         else:
             specs = [ARMY_25_DIVISIONS[k] for k in division_keys]
         self.specs = specs
         self.bus = NDomainMetaBus(specs, ema_alpha=ema_alpha)
 
-    def fit_baselines(self, calm_by_division: Dict[str, Sequence[np.ndarray]]) -> None:
-        self.bus.fit_baselines(calm_by_division)
+    @classmethod
+    def deploy_scaled_fleet(cls, n_units: int, ema_alpha: Optional[float] = None) -> "GuardianAngelArmy":
+        """
+        Scale the Guardian-Angel Army to any fleet size N (e.g., 100-bed hospital or 200-asset plant)
+        by cloning the 25 base divisions into uniquely addressed units (`unit_001__or-watch`, etc.).
+        """
+        base = list(ARMY_25_DIVISIONS.values())
+        specs: List[DomainSpec] = []
+        for idx in range(int(n_units)):
+            b = base[idx % len(base)]
+            specs.append(
+                DomainSpec(
+                    key=f"U{idx+1:03d}_{b.key}",
+                    title=f"Unit {idx+1:03d} — {b.title}",
+                    field_name=b.field_name,
+                    channels=b.channels,
+                    min_fs_hz=b.min_fs_hz,
+                    default_window=b.default_window,
+                    ema_alpha=b.ema_alpha,
+                )
+            )
+        return cls(custom_specs=specs, ema_alpha=ema_alpha)
+
+    def fit_baselines(self, calm_by_division: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
+        return self.bus.fit_baselines(calm_by_division)
 
     def step(self, live_by_division: Dict[str, np.ndarray], label: str = "") -> Dict[str, object]:
         return self.bus.step(live_by_division, label=label)
@@ -84,7 +114,18 @@ def pack_army_to_horolog_general(
     """
     if len(calm_snaps) < 2 or len(live_snaps) < 1:
         raise ValueError("Need at least 2 calm snapshots and 1 live snapshot.")
-    div_keys = list(calm_snaps[0]["per_domain"].keys())
+    all_keys = list(calm_snaps[0]["per_domain"].keys())
+    if len(all_keys) > 24:
+        # Dynamic Top-24 Priority Routing: The General always tracks the 24 hottest fronts across ANY fleet size N!
+        peak_score = {}
+        for k in all_keys:
+            peak_score[k] = max(
+                float(s["per_domain"][k]["unified_z"]) + 0.5 * float(s["per_domain"][k]["watcher_even_z"])
+                for s in live_snaps
+            )
+        div_keys = sorted(all_keys, key=lambda k: (-peak_score[k], k))[:24]
+    else:
+        div_keys = all_keys
     n_div = len(div_keys)
     rng = np.random.default_rng(25312)
 
@@ -121,7 +162,7 @@ def pack_army_to_horolog_general(
     meta = {
         "version": VERSION,
         "mode": "guardian_angel_army_plus_1_horolog_general",
-        "n_divisions": n_div,
+        "n_divisions_total": len(all_keys), "n_routed_to_general": n_div,
         "primary_24_divisions": [div_keys[i % n_div] for i in range(24)],
         "trace_25": "Army_General_Consensus (mean_unified_z, mean_watcher_even_z)",
     }

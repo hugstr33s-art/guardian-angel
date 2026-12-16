@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.2.0 Unified Suite Launcher — The Guardian-Angel Army + 1 Horolog General.
+Guardian-Angel v2.3.0 Unified Suite Launcher — The Guardian-Angel Army + 1 Horolog General.
 Covers 25 Divisions (17 Medical Specialties + 8 Universal Physical Sensor Divisions + Any-CSV),
 100% standalone (pure NumPy) with optional 1-to-1 public Horolog-312 ("The General") handoff.
 
@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 ENGINE_VERSION = "2.3.0-final"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -36,7 +36,7 @@ MONITORS = {
     "trauma-watch":     ("Trauma-Watch: ER / Pre-Hospital Hemorrhagic Shock (HR/SBP/PPG-PI)",       ["guardian_angel_medical_specialties.py", "--specialty", "trauma-watch"]),
     "onco-cardio":      ("Onco-Cardio Watch: Cardiotoxicity & Infusion Reactions (ECG/PPG/Temp)",   ["guardian_angel_medical_specialties.py", "--specialty", "onco-cardio"]),
     "metabolic-watch":  ("Metabolic-Watch: Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA)", ["guardian_angel_medical_specialties.py", "--specialty", "metabolic-watch"]),
-    # 8 Universal Physical Sensor Divisions + Zero-Config Any-Sensor (v2.2.0)
+    # 8 Universal Physical Sensor Divisions + Zero-Config Any-Sensor (v2.3.0)
     "industrial-watch": ("Industrial-Watch: Pumps, Turbines, Bearings & Machinery (SKAB-ready)",    ["guardian_angel_sensor_domains.py", "--division", "industrial-watch"]),
     "grid-watch":       ("Grid-Watch: Power Grids, Substations & Inverters (3-phase V/I/Freq)",     ["guardian_angel_sensor_domains.py", "--division", "grid-watch"]),
     "battery-watch":    ("Battery-Watch: EV & Storage Thermal Runaway Precursors",                  ["guardian_angel_sensor_domains.py", "--division", "battery-watch"]),
