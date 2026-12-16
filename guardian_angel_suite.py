@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.8.0 Unified Suite Launcher — Pediatric Core + 43-Division Guardian-Angel Army + 1 Horolog General.
+Guardian-Angel v4.1.0 Unified Suite Launcher — Pediatric Core + 43-Division Guardian-Angel Army + 1 Horolog General.
 Covers BirthGuardian, ICUHypoxiaGuardian, and 43 Divisions (17 Medical + 14 Infra + 8 Human/Public + 4 AI Safety + Any-File),
 100% standalone (pure NumPy) with optional 1-to-1 public Horolog-312 ("The General") handoff.
 
@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "3.6.0"
-ENGINE_VERSION = "3.5.0-final"
+VERSION = "4.1.0"
+ENGINE_VERSION = "4.1.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -67,9 +67,11 @@ MONITORS = {
     "any-sensor":       ("Zero-Config Any-Sensor Monitor (CSV/TSV/NPY/EDF/WFDB + Fleet Prior)",     ["guardian_angel_sensor_domains.py"]),
     "io-loader":        ("Universal File Loader & NaN-Dropout Inspector (CSV/TSV/NPY/EDF/WFDB16)",  ["guardian_angel_io.py"]),
     # Pediatric, Perinatal & Critical-Care Physiological Core (v2.8.0)
-    "pediatric-core":   ("Pediatric Core v2.8 Self-Test (BirthGuardian + ICUHypoxiaGuardian)",      ["guardian_angel_pediatric_core.py"]),
-    "birth-guardian":   ("BirthGuardian v2.8: Zero-Training Labor CTG (CTU-UHB 0.7587 Severe AUC)", ["guardian_angel_pediatric_core.py", "--mode", "birth"]),
-    "icu-guardian":     ("ICUHypoxiaGuardian v2.8: Normoxic-Anchor ICU (BIDMC 0.9767 Hypoxia AUC)", ["guardian_angel_pediatric_core.py", "--mode", "icu"]),
+    "pediatric-core":   ("Pediatric Core v4.1.0 Self-Test (Birth + Maternal + ICU + Seizure)",       ["guardian_angel_pediatric_core.py"]),
+    "birth-guardian":   ("BirthGuardian v4.1.0: Zero-Training Labor CTG (CTU-UHB 0.7803 Severe AUC)",["guardian_angel_pediatric_core.py", "--mode", "birth"]),
+    "icu-guardian":     ("ICUHypoxiaGuardian v4.1.0: Normoxic-Anchor ICU + PICS Preterm Brady Guard",["guardian_angel_pediatric_core.py", "--mode", "icu"]),
+    "seizure-guardian": ("NeonatalSeizureGuardian v4.1.0: 18-Deriv EEG + Coherence + Electrodecremental", ["guardian_angel_pediatric_core.py", "--mode", "seizure"]),
+    "baby-horolog":     ("BabyHorologBattlegroup v4.1.0: Angel + 24-Angel Horolog Army Bedside Fusion",   ["guardian_angel_baby_horolog.py"]),
     # Core Engines, Army + Horolog General, Groupings & Bridge
     "army":             ("Guardian-Angel Grand Legion (600 Div / 3,584 Ch + 25 Horolog Generals / 7,800 Connections)",    ["guardian_angel_army.py"]),
     "vector-legion":    ("Zero-Blindspot Exact O(1) Directed 5-Lag 25-Horolog Command (600..300k Angels / 1.79M Ch @ 1.1 Hz)",      ["guardian_angel_vector_legion.py"]),
@@ -97,7 +99,7 @@ def main():
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
     ap.add_argument("--list", action="store_true", help="List all pediatric core monitors, 43 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (15/15, zero external repos required)")
+    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (16/16, zero external repos required)")
     ap.add_argument("--self-test-full", action="store_true", help="Run full 20/20 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()

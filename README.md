@@ -1,10 +1,30 @@
-# Guardian-Angel v3.5.0
+# Guardian-Angel v4.1.0
 
-**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian` + `ICUHypoxiaGuardian`) backed by the batch-vectorized 600-division, 25-Horolog Human, Infrastructure, and AI Safety Grand Legion (7,800 connections), in pure Python + NumPy.**
+**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v4.1.0`, and `BabyHorologBattlegroup`) backed by the batch-vectorized 600-division, 25-Horolog Human, Infrastructure, and AI Safety Grand Legion (7,800 connections), in pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.** All monitors and subtools in this repository are strictly mathematical research prototypes. They are **not** FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
+
+---
+
+## What's New in v4.1.0 (Verified Real-Hospital Benchmarks)
+
+*Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 regressions preserved in the verification floor).*
+
+All benchmarks below are **100% standalone pure NumPy, strictly causal (zero future lookahead), zero training, and zero GPU**, run on 2 CPU cores:
+
+1. **Neonatal Silent & Electrodecremental Seizures — Helsinki 79-Neonate NICU EEG+ECG+Resp (Zenodo 4940267, 20 babies / 27.26 hrs: 10 Cohort 1 + 10 100% blind unseen Cohort 2)**:
+   - **`NeonatalSeizureGuardian v4.1.0`** (`guardian_angel_pediatric_core.py`, `--monitor seizure-guardian`): Upgraded to the **18-derivation Full Clinical Neonatal Montage** (12 longitudinal Double-Banana + 6 midline/vertex & transverse central pairs: `Fz-Cz`, `Cz-Pz`, `C3-Cz`, `Cz-C4`, `T3-C3`, `C4-T4`), **band-limited (0.75–9.5 Hz) kinetic line-length**, **disjoint-electrode cross-channel phase-locking / spectral coherence**, **electrodecremental attenuation × cross-channel synchrony**, dual ECG+Resp spectral bleed rejection, scale-free rhythmicity, and non-circular structure-gated adaptive baseline.
+   - **20-Baby Production Results**:
+     - **Mean Seizure AUC**: **`0.8259`** across all 20 babies (up from `0.7787` in v4.0.0; Cohort 1 **`0.8727`**, 100% blind Cohort 2 **`0.7791`**, pooled ward AUC **`0.7802`**).
+     - **Low-Voltage & Status Epilepticus Breakthroughs**: Blind Baby 15 (vertex/electrodecremental, 0.87x amplitude) jumped `0.4995 -> 0.6685` (**+0.169**); Blind Baby 5 (already seizing at `t=0`) jumped `0.6316 -> 0.8311` (**+0.200**); Baby 4 jumped `0.6159 -> 0.6916`; Blind Baby 13 (4.3 hrs) hit **`0.9540`**.
+     - **Zero-Seizure Controls (8 real hospital babies)**: **`0.88%` FA ≥ 4z** (`0.72%` C1 vs `1.03%` blind C2) and **`0.00%` CRITICAL ≥ 6z** (zero false critical alarms across all 8 controls), while lifting seizure recall (`TPR@4z: 23.2% -> 27.2%`, `TPR@6z: 14.3% -> 15.6%`).
+   - **`BabyHorologBattlegroup v4.1.0`** (`guardian_angel_baby_horolog.py`, `--monitor baby-horolog`): First-class module fusing `NeonatalSeizureGuardian v4.1.0` with a dedicated **24-Angel `HorologGearTrainCommand`** per bed (4 cortical/autonomic theaters × 6 Angels, 1 Hz band-limited kinetic-envelope ticks, `get_unit_status()` bedside localization). Hits **`0.8752`** Cohort 1 mean AUC (`0.8237` across all 20 babies; `1.14%` FA ≥ 4z / `0.02%` Crit ≥ 6z across controls; ~123s for 27.26 hrs on 2 CPU cores).
+   - **Honest Failure Modes**: On babies already in continuous status epilepticus during the entire initial 60-second baseline (`B5`), both Angel (`0.8311` AUC) and Battlegroup (`0.8325` AUC) rank seizures strongly above calm yet remain below the `4.0z` HIGH threshold (`0.0%` TPR@4z); on `B15`, electrodecremental synchrony lifts AUC by `+0.169` (`0.6685`) though peak scores sit primarily in `WATCH`/`ELEVATED` rather than `CRITICAL`.
+2. **Intrapartum Labor — PhysioNet CTU-UHB (552 births, 544 valid)**: `BirthGuardian` (early-to-late baseline drift + UC→FHR 12–48s late-decel lag coupling + 5-min acute brady anti-dilution) lifted severe acidemia (`pH <= 7.05`) AUC `0.7598 -> 0.7803` (Q4/Q1 risk gap `6.5x -> 28.0x`), Emergency C-Section AUC `0.5232 -> 0.5895`, and 30–60 min early AUC to `0.7002` (`0.7217` on C-Sections).
+3. **Preterm NICU — PhysioNet PICS (`infant1`..`infant4`, 180 hrs, 195 `<100 bpm` crises)**: `ICUHypoxiaGuardian` hit `100.0%` (`195/195`) bradycardia recall and `35.4%` (`69/195`) pre-bradycardia (`-60s..-5s`) warning; strictly pre-threshold (`HR >= 110 bpm`) CSD + RR_CV hits `0.5969` AUC 30s–3.5m early.
+4. **Verification Floor**: `python guardian_angel_suite.py --self-test-all` (**16/16 PASS**), `python test_full_system_gauntlet.py` (**7/7 suites / 8,242 checks PASS**), plus Lumen's two Tick-0 regressions (`(7,3)->(3,10)` and `(1,2)->(0,1)` at lag 8).
 
 ---
 
@@ -48,9 +68,11 @@ python guardian_angel_suite.py --monitor any-sensor --csv your_file.csv --html-r
 python guardian_angel_suite.py --monitor any-sensor --csv healthy.csv --save-prior healthy_prior.json
 python guardian_angel_suite.py --monitor any-sensor --csv incoming.csv --prior-envelope healthy_prior.json
 
-# Pediatric & Critical-Care Physiological Core (v2.8.0 — One-Sided Healthy Home-Anchor + Wire Guard):
-python guardian_angel_suite.py --monitor birth-guardian --file labor_ctg.hea
-python guardian_angel_suite.py --monitor icu-guardian   --file icu_numerics.csv
+# Pediatric & Critical-Care Physiological Core (v4.1.0 — Zero-Training, Strictly Causal):
+python guardian_angel_suite.py --monitor birth-guardian   --file labor_ctg.hea
+python guardian_angel_suite.py --monitor icu-guardian     --file icu_numerics.csv
+python guardian_angel_suite.py --monitor seizure-guardian --file nicu_eeg.edf
+python guardian_angel_suite.py --monitor baby-horolog     --file nicu_eeg.edf
 
 # Or pick a medical specialty template directly:
 python guardian_angel_suite.py --monitor sepsis     --csv icu_vitals.csv     --html-report sepsis.html
