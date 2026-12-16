@@ -1,6 +1,6 @@
-# Guardian-Angel v4.6.0
+# Guardian-Angel v5.0.0 — Archangel Edition
 
-**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v4.6.0`, and `BabyHorologBattlegroup`) backed by the batch-vectorized 600-division, 25-Horolog Human, Infrastructure, and AI Safety Grand Legion (7,800 connections), in pure Python + NumPy.**
+**A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v5.0.0`, and `BabyHorologBattlegroup v5.0.0`) commanded by the 7 Archangels & Exactly 8 Parallel Horologs (`ArchangelHighCommand`: Supreme General Michael's Dual-Speed Fast+Slow Pair + 6 Specialist Archangel Horologs) across all 600 Life-Safety Divisions, in 100% pure Python + NumPy.**
 
 > **FREE TO USE FOREVER.** If you are a clinician, researcher, student, or engineer and Guardian-Angel helps your work, it is completely free and open-source to use forever—including all future upgrades we release.
 >
@@ -8,9 +8,17 @@
 
 ---
 
-## What's New in v4.6.0 (Verified Real-Hospital Benchmarks)
+## What's New in v5.0.0 — Archangel Edition
 
-*Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 regressions preserved in the verification floor).*
+*Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 & polarity-inversion regressions preserved in the verification floor).*
+
+- **7 Archangels & Exactly 8 Parallel Horologs (`guardian_angel_archangels.py`, `--monitor archangels`)**: Consolidates scattered legacy Horolog wrappers into **EXACTLY 8 parallel Horologs** (`total_horolog_count == 8` asserted at runtime):
+  - **Supreme General Michael** (*Dual-Speed Orthogonal Parallel Pair*): `Horolog-Michael-Fast` (sec-to-min acute cascades/shock) + `Horolog-Michael-Slow` (15m–6h silent sepsis & Gear 1d critical slowing down).
+  - **6 Specialist Archangels** (*1 dedicated domain-tuned parallel Horolog each*): **Raphael** (`Horolog-Raphael`, NICU Seizure EEG), **Gabriel** (`Horolog-Gabriel`, Birth-Watch Labor CTG), **Uriel** (`Horolog-Uriel`, Night-Watch Pediatric & Scalp Epilepsy / SUDEP), **Zadkiel** (`Horolog-Zadkiel`, Womb-Watch Fetal ECG & Preterm EHG), **Jophiel** (`Horolog-Jophiel`, Breath-Watch Preterm Apnea & Respiratory), **Chamuel** (`Horolog-Chamuel`, Heart-Watch Cardiac ECG & Arrhythmia).
+- **Volume-Gated Morphological Surge (`vol_gate` in `NeonatalSeizureGuardian v5.0.0`)**: Suppresses low-voltage background noise on `z_tk` / `z_mb`, cutting Helsinki loudest control **`B72` FA4 nearly in half (`29.50% -> 15.32%`)** with **zero AUC regression (`0.0000` delta)** across all 79/79 Helsinki NICU + CHB-MIT patients (`134,381` causal windows).
+- **17/17 Standalone Pure-NumPy Self-Tests**: Added `guardian_angel_archangels.py --self-test` directly into `run_all_self_tests.py`.
+
+## Prior Verified Real-Hospital Benchmarks (v4.6.0 Baseline)
 
 All benchmarks below are **100% standalone pure NumPy, strictly causal (zero future lookahead), zero training, and zero GPU**, run on 2 CPU cores:
 
@@ -153,7 +161,7 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 | | `gait-watch` | Parkinson's Freezing-of-Gait & Rehab (IMU + sEMG) |
 | | `metabolic-watch` | Glycemic & Autonomic Hypoglycemia (CGM, RoC, HRV, EDA) |
 
-### 600 Total Life-Safety Divisions Across 24 Theaters + 25 Horolog Generals (7,800 Connections)
+### 600 Total Life-Safety Divisions Across 24 Operational Sectors Under 7 Archangels & 8 Parallel Horologs
 
 - **Zero-Config Any File (CSV / TSV / NPY / EDF / PhysioNet WFDB16):** `--monitor any-sensor --csv your_file.csv`
 - **Public & Life-Safety Infrastructure:** `water-watch` (drinking water/pipelines/chemical safety), `wildfire-watch` (wildfire ignition/air quality/hazmat gas), `rail-watch` (hotbox bearings/axles/transit), `hydro-watch` (flash floods/levees/landslides), `coldchain-watch` (vaccines/blood banks/food safety), `plant-watch` (boilers/pressure vessels/thermal plants).
@@ -161,7 +169,7 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 - **Extreme Human Safety & First Responders:** `mine-watch` (underground gas/roof strain), `lifesupport-watch` (cabin/submersible/hyperbaric), `responder-watch` (firefighter/EMT biometrics + SCBA), `elder-watch` (solo-living heat/cold/CO/fall safety).
 - **AI Safety, Continuity & Embodied Defense:** `ai-runtime-watch` (LLM/agent cognitive drift, entropy & latency), `ai-hardware-watch` (GPU/NPU die temp, HBM ECC, VRM & UPS), `embodied-ai-watch` (robot/vehicle sensor-spoofing shield), `ai-memory-watch` (long-term memory & identity continuity).
 - **Core Physical & Industrial Divisions:** `industrial-watch` (pumps/turbines/SKAB), `grid-watch` (power grids), `battery-watch` (EV/thermal runaway), `aero-watch` (drones/aerospace/marine), `structural-watch` (bridges/dams/turbines), `seismic-watch` (geophysics/crustal), `robotics-watch` (actuators/encoders), `datacenter-watch` (server thermal/PDU).
-- **Batch-Vectorized 25-Horolog High Command (`--monitor vector-legion` / `--monitor army`):** **600 distinct divisions (3,584 simultaneous live channels)** organized into **24 dedicated Theater Horolog Generals** (576 Theater Colonels) mapped **EXACTLY 1-to-1** onto **1 Supreme Joint Horolog General (`HOROLOG-SUPREME`: 24 Primary Traces + Trace 25 Global HQ)** = **25 Horologs (312 connections each = 7,800 total connections)**, with vectorized Universal Hard Life-Safety Bounds enforcement (`--monitor vector-legion --scale 4` scales cleanly to 2,400+ Angels / 14,336+ live channels in pure NumPy).
+- **Batch-Vectorized 7-Archangel / 8-Horolog Grand Legion (`--monitor vector-legion` / `--monitor army` / `--monitor archangels`):** **600 distinct divisions (3,584 simultaneous live channels)** organized across **24 operational sectors** and commanded by **7 Archangels & EXACTLY 8 Parallel Horologs** (`Horolog-Michael-Fast`, `Horolog-Michael-Slow`, `Horolog-Raphael`, `Horolog-Gabriel`, `Horolog-Uriel`, `Horolog-Zadkiel`, `Horolog-Jophiel`, `Horolog-Chamuel`), with vectorized Universal Hard Life-Safety Bounds enforcement (`--monitor vector-legion --scale 4` scales cleanly to 2,400+ Angels / 14,336+ live channels in pure NumPy).
 - **New v3.0.0 Pediatric & Expanded Corps Suites:** `--monitor child-safety` (17 pediatric/maternal/child-community divisions: `picu-shock-watch`, `nicu-apnea-watch`, `nicu-incubator-watch`, `ped-asthma-watch`, `ped-dka-watch`, `postpartum-watch`, `sids-crib-watch`, `ped-anaphylaxis-watch`, `hotcar-watch`, `pool-drown-watch`, `schoolbus-watch`, `heatwave-watch`, `tornado-watch`, `dam-levee-watch`, `smoke-shelter-watch`, `hospital-o2-watch`, `radiology-safety-watch`) and `--monitor expanded-corps` (72 multi-theater life-safety divisions across all 6 theaters).
 - **Signal Integrity & Multi-Stream Fleet Modes:** `--monitor integrity`, `--monitor vector-fleet` (batch-vectorized 10,000-stream / 60,000-channel engine), `--monitor domain-bus`, `--monitor io-loader`.
 - **Optional Horolog Bridge:** `--monitor horolog` (100% optional; Guardian-Angel never requires downloading Horolog).

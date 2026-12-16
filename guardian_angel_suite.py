@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "4.3.0"
-ENGINE_VERSION = "4.3.0"
+VERSION = "5.0.0"
+ENGINE_VERSION = "5.0.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
@@ -67,14 +67,15 @@ MONITORS = {
     "any-sensor":       ("Zero-Config Any-Sensor Monitor (CSV/TSV/NPY/EDF/WFDB + Fleet Prior)",     ["guardian_angel_sensor_domains.py"]),
     "io-loader":        ("Universal File Loader & NaN-Dropout Inspector (CSV/TSV/NPY/EDF/WFDB16)",  ["guardian_angel_io.py"]),
     # Pediatric, Perinatal & Critical-Care Physiological Core (v2.8.0)
-    "pediatric-core":   ("Pediatric Core v4.6.0 Self-Test (Birth + Maternal + ICU + Seizure)",       ["guardian_angel_pediatric_core.py"]),
-    "birth-guardian":   ("BirthGuardian v4.6.0: Zero-Training Labor CTG (CTU-UHB 0.7803 Severe AUC)",["guardian_angel_pediatric_core.py", "--mode", "birth"]),
-    "icu-guardian":     ("ICUHypoxiaGuardian v4.6.0: Normoxic-Anchor ICU + PICS Preterm Brady Guard",["guardian_angel_pediatric_core.py", "--mode", "icu"]),
-    "seizure-guardian": ("NeonatalSeizureGuardian v4.6.0: 18-Deriv EEG + Coherence + Electrodecremental", ["guardian_angel_pediatric_core.py", "--mode", "seizure"]),
-    "baby-horolog":     ("BabyHorologBattlegroup v4.6.0: Angel + 24-Angel Horolog Army Bedside Fusion",   ["guardian_angel_baby_horolog.py"]),
-    # Core Engines, Army + Horolog General, Groupings & Bridge
-    "army":             ("Guardian-Angel Grand Legion (600 Div / 3,584 Ch + 25 Horolog Generals / 7,800 Connections)",    ["guardian_angel_army.py"]),
-    "vector-legion":    ("Zero-Blindspot Exact O(1) Directed 5-Lag 25-Horolog Command (600..300k Angels / 1.79M Ch @ 1.1 Hz)",      ["guardian_angel_vector_legion.py"]),
+    "archangels":       ("v5.0.0 Archangel High Command (7 Archangels, EXACTLY 8 Parallel Horologs: Michael Fast+Slow + 6 Specialists)", ["guardian_angel_archangels.py"]),
+    "pediatric-core":   ("Pediatric Core v5.0.0 Self-Test (Birth + Maternal + ICU + Seizure + vol_gate)", ["guardian_angel_pediatric_core.py"]),
+    "birth-guardian":   ("BirthGuardian v5.0.0: Zero-Training Labor CTG (CTU-UHB 0.7803 Severe AUC)",["guardian_angel_pediatric_core.py", "--mode", "birth"]),
+    "icu-guardian":     ("ICUHypoxiaGuardian v5.0.0: Normoxic-Anchor ICU + PICS Preterm Brady Guard",["guardian_angel_pediatric_core.py", "--mode", "icu"]),
+    "seizure-guardian": ("NeonatalSeizureGuardian v5.0.0: 18-Deriv EEG + vol_gate + Coherence + Electrodecremental", ["guardian_angel_pediatric_core.py", "--mode", "seizure"]),
+    "baby-horolog":     ("BabyHorologBattlegroup v5.0.0: Angel + Horolog-Raphael Bedside Fusion",          ["guardian_angel_baby_horolog.py"]),
+    # Core Engines, Army + Archangel High Command, Groupings & Bridge
+    "army":             ("Guardian-Angel Grand Legion (600 Div / 3,584 Ch under 7 Archangels & 8 Parallel Horologs)", ["guardian_angel_army.py"]),
+    "vector-legion":    ("Zero-Blindspot Exact O(1) Directed 5-Lag Engine (600..300k Angels / 1.79M Ch @ 1.1 Hz)",        ["guardian_angel_vector_legion.py"]),
     "vector-fleet":     ("Vectorized High-Density Fleet (10,000+ Patients / 60,000 Ch @ 24 Hz)",  ["guardian_angel_vector_fleet.py"]),
     "integrity":        ("Signal Integrity v2.6 (Dual-Layer + NaN-Dropout + Velocity-Gated EMA) (Dual-Layer + Watcher-Gated EMA + Localization)",   ["guardian_angel_signal_integrity.py"]),
     "domain-bus":       ("Universal Pluggable N-Domain Bus (Calm/Flip/Cascade + Horolog Pack)",     ["guardian_angel_domain_bus.py"]),
@@ -95,21 +96,21 @@ MONITORS = {
 
 def main():
     ap = argparse.ArgumentParser(
-        description=f"Guardian-Angel v{VERSION} — Pediatric Core + 600-Division, 25-Horolog Grand Legion + 1 Horolog General"
+        description=f"Guardian-Angel v{VERSION} (Archangel Edition) — 7 Archangels & 8 Parallel Horologs + 600-Division Grand Legion"
     )
     ap.add_argument("--version", action="store_true", help="Print Guardian-Angel suite version")
     ap.add_argument("--list", action="store_true", help="List all pediatric core monitors, 43 divisions, engines, and groupings")
-    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (16/16, zero external repos required)")
-    ap.add_argument("--self-test-full", action="store_true", help="Run full 20/20 self-test including Squad, 12-Council, and 12+1 Binder")
+    ap.add_argument("--self-test-all", action="store_true", help="Run all standalone core suite self-tests (17/17, zero external repos required)")
+    ap.add_argument("--self-test-full", action="store_true", help="Run full 21/21 self-test including Squad, 12-Council, and 12+1 Binder")
     ap.add_argument("--monitor", choices=list(MONITORS), help="Division, engine, or grouping to launch")
     args, extra = ap.parse_known_args()
 
     if args.version:
-        print(f"Guardian-Angel v{VERSION} (Pediatric Core + 600-Division, 25-Horolog Grand Legion: 17 Medical + 14 Infrastructure + 8 Human/Public Safety + 4 AI Safety + Any-File + Optional Horolog-312 General)")
+        print(f"Guardian-Angel v{VERSION} (Archangel Edition: 7 Archangels, 8 Parallel Horologs + 600-Division Grand Legion, 100% Pure NumPy)")
         return
 
     if args.list or (not args.monitor and not args.self_test_all and not args.self_test_full):
-        print(f"Guardian-Angel v{VERSION} — The Guardian-Angel Army + 1 Horolog General (RESEARCH PROTOTYPES ONLY):")
+        print(f"Guardian-Angel v{VERSION} — Archangel Edition (7 Archangels & 8 Parallel Horologs, RESEARCH PROTOTYPES ONLY):")
         for k, (desc, _) in MONITORS.items():
             print(f"  --monitor {k:<17s} : {desc}")
         print("\nExamples:")

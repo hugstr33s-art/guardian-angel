@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v4.6.0 — BabyHorologBattlegroup (Angel + 24-Angel Horolog Army Fusion).
+Guardian-Angel v5.0.0 (Archangel Edition) — BabyHorologBattlegroup (Angel Core + Archangel Raphael 24-Angel Grid).
 
-First-class bedside neonatal seizure & cortical-propagation monitor fusing:
-  1. Angel Core (`NeonatalSeizureGuardian v4.6.0`):
+First-class bedside neonatal seizure & cortical-propagation monitor under Archangel Raphael (`Horolog-Raphael`), fusing:
+  1. Angel Core (`NeonatalSeizureGuardian v5.0.0` with verified `vol_gate` on `z_tk`/`z_mb`):
      - 18-derivation Full Clinical Neonatal Montage (Double-Banana + Midline/Vertex + Transverse)
      - Narrowband (0.75-9.5 Hz) vs. Broadband (15-30 Hz) EMG/Crying Purity Gate
      - Band-limited Kinetic Line-Length + Disjoint-Electrode Cross-Channel Phase-Locking
      - Electrodecremental Attenuation x Cross-Channel Synchrony
      - Automatic Dual ECG & Respiration Bleed-Through Spectral Rejection
      - Non-Circular Structure-Gated Causal Adaptive Baseline
-  2. Dedicated 24-Angel `HorologGearTrainCommand` per Bed (144 live cortical channels/bed):
-     - 4 Neonatal Cortical & Autonomic Theaters (6 Angels each):
-         * left_hemisphere
-         * right_hemisphere
-         * midline_vertex
-         * interhemispheric_autonomic
-     - Exact O(1) Directed 5-Lag Covariance + Tick-0 Dominant Coordinate Migration
-     - Gear 1d Critical Slowing Down + Gear 1e Exact O(1) Kinetic Line-Length
-     - Gear 2 Directional Slow-Drift + Gear 3 Wire-Flip Separator + Gear 4 Cohort Resonance
+  2. 24-Angel Cortical-Propagation Grid (`HorologGearTrainCommand`, 144 live cortical channels/bed)
+     routed under Archangel Raphael's single dedicated parallel Horolog (`Horolog-Raphael`):
+     - 4 Neonatal Cortical & Autonomic Sectors (6 Angels each):
+         * left_hemisphere, right_hemisphere, midline_vertex, interhemispheric_autonomic
+     - Exact O(1) Directed 5-Lag Covariance + Tick-0 Dominant Coordinate Migration + Gear 1d/1e
      - Zero-cost live bedside localization via `get_unit_status()`
 
 100% standalone pure NumPy, strictly causal (zero future lookahead), zero training, zero GPU.
@@ -40,7 +36,7 @@ from guardian_angel_io import load_any_timeseries
 from guardian_angel_pediatric_core import NeonatalSeizureGuardian
 from guardian_angel_vector_legion import HorologGearTrainCommand
 
-VERSION = "4.4.0"
+VERSION = "5.0.0"
 
 # 24 dedicated 6-channel cortical/autonomic Angels per NICU bed (4 theaters x 6 Angels)
 BABY_HOROLOG_THEATERS: Tuple[str, ...] = (
@@ -224,6 +220,8 @@ class BabyHorologBattlegroup:
         self._calibrated = True
         return {
             **angel_info,
+            "archangel": "Raphael",
+            "parallel_horolog": "Horolog-Raphael",
             "battlegroup_angels": 24,
             "battlegroup_theaters": len(BABY_HOROLOG_THEATERS),
             "army_window_len": self.army_window_len,
@@ -328,6 +326,8 @@ class BabyHorologBattlegroup:
 
         return {
             "label": label,
+            "archangel": "Raphael",
+            "parallel_horolog": "Horolog-Raphael",
             "tier": tier,
             "event_nature": nature,
             "fused_score": round(fused_score, 4),

@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v2.4.0 — The Guardian-Angel Army (4-Tier Command Chain) + 1 Horolog ("The General").
+Guardian-Angel v5.0.0 (Archangel Edition) — The 600-Division Guardian-Angel Army Under 7 Archangels & 8 Parallel Horologs.
 
-100% STANDALONE BY DEFAULT (Pure NumPy, zero Horolog download required) with
-full-capacity 50-channel handoff to public Horolog-312 Standard Edition R3 ("The General"):
-
-  4-TIER HIERARCHICAL COMMAND CHAIN (Zero Blind Spots at Any Scale):
-    - Tier 1 — Frontline Angels (Soldiers) : 25..1,000+ individual medical/sensor units (5,000+ live channels),
-                                             each running the standalone dual-layer Primary + Polarity-Even Watcher.
-    - Tier 2 — Sergeants (Squad Leaders)   : Supervise squads of frontline Angels, separating pure wire swaps
-                                             & flatlines from real physical shifts at the squad level.
-    - Tier 3 — 24 Colonels (Ward Officers) : Exactly 24 officers mapping 1-to-1 onto Horolog-312's 24 Primary
-                                             primary Horolog traces (48 channels total: ch0 = brigade peak real shift,
-                                             ch1 = brigade watcher/consensus drift) so NO unit is ever dropped!
-    - Tier 4 — 1 Horolog General (312 connections): Watches all 24 Colonels + Trace 25 (HQ Strategic Consensus:
-                                             [army_peak_z, active_brigade_fraction]) = 50 full command channels,
-                                             using Horolog's 288 watchers to spot cross-brigade cascades!
+100% STANDALONE BY DEFAULT (Pure NumPy, zero external dependencies, strictly causal):
+  - Consolidates all 600 Life-Safety Divisions (organized into 24 operational sectors) under
+    7 Archangels & EXACTLY 8 Parallel Horologs (`guardian_angel_archangels.py`):
+      * Supreme General Michael (Dual-Speed Pair): Horolog-Michael-Fast + Horolog-Michael-Slow
+      * 6 Specialist Archangels (1 dedicated Horolog each): Raphael, Gabriel, Uriel, Zadkiel, Jophiel, Chamuel
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR CERTIFIED SAFETY DEVICE.
 """
@@ -27,6 +18,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from guardian_angel_archangels import ARCHANGEL_PROFILES, ArchangelHighCommand, route_division_to_archangel
 from guardian_angel_domain_bus import DomainSpec, NDomainMetaBus
 from guardian_angel_horolog_bridge import locate_public_horolog_cli
 from guardian_angel_medical_specialties import MEDICAL_SPECIALTIES, _gen_synthetic_window
@@ -37,7 +29,7 @@ from guardian_angel_expanded_corps import EXPANDED_CORPS_DIVISIONS
 from guardian_angel_legion import LEGION_DIVISIONS
 from guardian_angel_grand_legion import GRAND_LEGION_DIVISIONS
 
-VERSION = "3.2.0"
+VERSION = "5.0.0"
 
 CORE_MEDICAL_7: Dict[str, DomainSpec] = {
     "nicu":   DomainSpec("nicu",   "NICU Neonatal EEG",   "Neonatology",   ("Fp1", "Fp2", "C3", "C4", "O1", "O2"), 128.0),
@@ -279,30 +271,30 @@ def pack_army_to_horolog_general(
 
 
 THEATER_ASSIGNMENT_RULES = (
-    ("HOROLOG-NICU", ("nicu",)),
-    ("HOROLOG-MATERNAL-BIRTH", ("womb", "birth", "maternal", "postpartum", "fetal-", "labor-")),
-    ("HOROLOG-PICU", ("night", "picu", "ped-")),
-    ("HOROLOG-CHILD-COMMUNITY", ("sids-", "infant-", "daycare", "playground", "hotcar", "pool-drown", "school-", "schoolbus", "youth-", "stroller-", "nursery-", "amusement-", "splashpad-")),
-    ("HOROLOG-CARDIAC-PULM", ("heart", "breath", "sepsis", "pulm-", "ventilator", "pacemaker", "cardiac-", "icu-ards", "icu-cardiogenic", "icu-aortic", "icu-hyperkalemia", "icu-tamponade", "blood-transfusion")),
-    ("HOROLOG-NEURO-TRAUMA", ("or-", "neuro-", "dialysis-watch", "trauma", "onco-cardio", "burn-icu", "stroke-", "transplant", "gi-bleed", "opioid-", "heatstroke-er", "hypothermia", "ambulance-ems", "icu-", "er-", "flight-medevac", "radiology-safety")),
-    ("HOROLOG-CHRONIC-HOME", ("sleep-watch", "epilepsy", "gait", "metabolic", "home-", "insulin-pump")),
-    ("HOROLOG-ELDER-ASSISTIVE", ("elder-", "prosthetic-bci", "assistive-", "hospice-")),
-    ("HOROLOG-WATER-SAFETY", ("water-", "lead-water", "algal-", "well-water", "desalination", "municipal-water", "dialysis-water", "refugee-camp", "septic-")),
-    ("HOROLOG-COLDCHAIN-PHARMA", ("coldchain", "grain-silo", "food-", "pharma-", "bloodbank", "blood-plasma", "vaccine-ultra", "insulin-supply", "school-cafeteria", "meat-slaughter", "clinic-solar")),
-    ("HOROLOG-HOSPITAL-OPS", ("epidemic", "smoke-shelter", "hospital-o2", "hospital-neg", "hospital-sterilizer", "hospital-med-gas", "hosp-", "shelter-", "heat-cooling", "wastewater-", "clinic-rural")),
-    ("HOROLOG-AIR-TOXICS", ("indoor-safety", "pollen-", "fenceline-", "wildfire-pm25", "urban-ozone", "mold-damp", "air-", "volcanic-vog")),
-    ("HOROLOG-ECO-CLIMATE", ("wildfire-watch", "drought-fire", "ocean-watch", "heatwave", "landfill-", "acid-mine", "coral-ocean", "river-oil", "pesticide-", "urban-heat", "arctic-permafrost", "glacial-lake", "eco-", "mosquito-")),
-    ("HOROLOG-SEISMIC-GEO", ("seismic", "earthquake", "volcano", "avalanche", "landslide", "sinkhole", "debris-flow", "coastal-cliff", "rockfall-", "meteor-", "geo-", "tsunami-")),
-    ("HOROLOG-STORM-FLOOD", ("hydro-", "hazard-net", "tornado", "dam-", "hurricane", "ice-storm", "dust-storm", "lightning", "rip-current", "flash-flood", "wildfire-ember", "derecho-", "blizzard-", "hail-", "levee-", "storm-")),
-    ("HOROLOG-POWER-NUCLEAR", ("grid-watch", "substation-", "nuclear-", "hospital-ups", "wind-turbine", "solar-inverter", "hydro-penstock", "geothermal-", "overhead-line", "underground-vault", "district-steam", "microgrid-", "plant-watch", "pwr-")),
-    ("HOROLOG-STORAGE-FUEL", ("battery-watch", "pipeline-", "ev-charger", "bess-", "hydrogen-", "lng-cryo", "refinery-flare", "stor-")),
-    ("HOROLOG-RAIL-ROAD", ("structural-watch", "rail-", "tunnel-", "bridge-", "elevator-", "metro-third", "hazmat-tanker", "parking-garage", "ev-tunnel", "ambulance-fleet", "road-")),
-    ("HOROLOG-AIR-SEA", ("aero-watch", "maritime-hull", "aviation-", "ferry-lithium", "port-crane", "runway-ice", "aircraft-battery", "cablecar-", "suspension-bridge", "sea-")),
-    ("HOROLOG-RESPONDER-MINE", ("mine-", "lifesupport", "responder", "confined-space", "firefighter-", "wildland-crew", "diver-commercial", "trench-collapse", "resp-", "work-")),
-    ("HOROLOG-INDUSTRIAL-CHEM", ("industrial-watch", "crane-", "coldstorage", "scaffold-wind", "chem-", "foundry-", "sawmill-", "manure-pit", "cold-room", "shipyard-", "biolab-", "semiconductor-", "ind-")),
-    ("HOROLOG-CYBER-CRITICAL", ("datacenter-", "scada-plc", "edge-sensor", "hospital-ehr", "med-device-network", "dispatch-911", "water-scada", "grid-synchrophasor", "telecom-cell", "tls-cert", "iot-firmware", "ai-power-grid", "ai-hardware", "cyber-")),
-    ("HOROLOG-PNT-SPACE", ("gnss-spoof", "atc-adsb", "maritime-ais", "subsea-cable", "satellite-ground", "ntp-time", "space-weather", "solar-emp", "pnt-")),
-    ("HOROLOG-AI-ROBOTICS", ("robotics", "ai-", "embodied-ai", "surgical-bot", "av-", "drone-", "llm-safety", "rag-poison", "cobot-", "robot-", "rov-", "closed-loop-")),
+    ("SECTOR-NICU", ("nicu",)),
+    ("SECTOR-MATERNAL-BIRTH", ("womb", "birth", "maternal", "postpartum", "fetal-", "labor-")),
+    ("SECTOR-PICU", ("night", "picu", "ped-")),
+    ("SECTOR-CHILD-COMMUNITY", ("sids-", "infant-", "daycare", "playground", "hotcar", "pool-drown", "school-", "schoolbus", "youth-", "stroller-", "nursery-", "amusement-", "splashpad-")),
+    ("SECTOR-CARDIAC-PULM", ("heart", "breath", "sepsis", "pulm-", "ventilator", "pacemaker", "cardiac-", "icu-ards", "icu-cardiogenic", "icu-aortic", "icu-hyperkalemia", "icu-tamponade", "blood-transfusion")),
+    ("SECTOR-NEURO-TRAUMA", ("or-", "neuro-", "dialysis-watch", "trauma", "onco-cardio", "burn-icu", "stroke-", "transplant", "gi-bleed", "opioid-", "heatstroke-er", "hypothermia", "ambulance-ems", "icu-", "er-", "flight-medevac", "radiology-safety")),
+    ("SECTOR-CHRONIC-HOME", ("sleep-watch", "epilepsy", "gait", "metabolic", "home-", "insulin-pump")),
+    ("SECTOR-ELDER-ASSISTIVE", ("elder-", "prosthetic-bci", "assistive-", "hospice-")),
+    ("SECTOR-WATER-SAFETY", ("water-", "lead-water", "algal-", "well-water", "desalination", "municipal-water", "dialysis-water", "refugee-camp", "septic-")),
+    ("SECTOR-COLDCHAIN-PHARMA", ("coldchain", "grain-silo", "food-", "pharma-", "bloodbank", "blood-plasma", "vaccine-ultra", "insulin-supply", "school-cafeteria", "meat-slaughter", "clinic-solar")),
+    ("SECTOR-HOSPITAL-OPS", ("epidemic", "smoke-shelter", "hospital-o2", "hospital-neg", "hospital-sterilizer", "hospital-med-gas", "hosp-", "shelter-", "heat-cooling", "wastewater-", "clinic-rural")),
+    ("SECTOR-AIR-TOXICS", ("indoor-safety", "pollen-", "fenceline-", "wildfire-pm25", "urban-ozone", "mold-damp", "air-", "volcanic-vog")),
+    ("SECTOR-ECO-CLIMATE", ("wildfire-watch", "drought-fire", "ocean-watch", "heatwave", "landfill-", "acid-mine", "coral-ocean", "river-oil", "pesticide-", "urban-heat", "arctic-permafrost", "glacial-lake", "eco-", "mosquito-")),
+    ("SECTOR-SEISMIC-GEO", ("seismic", "earthquake", "volcano", "avalanche", "landslide", "sinkhole", "debris-flow", "coastal-cliff", "rockfall-", "meteor-", "geo-", "tsunami-")),
+    ("SECTOR-STORM-FLOOD", ("hydro-", "hazard-net", "tornado", "dam-", "hurricane", "ice-storm", "dust-storm", "lightning", "rip-current", "flash-flood", "wildfire-ember", "derecho-", "blizzard-", "hail-", "levee-", "storm-")),
+    ("SECTOR-POWER-NUCLEAR", ("grid-watch", "substation-", "nuclear-", "hospital-ups", "wind-turbine", "solar-inverter", "hydro-penstock", "geothermal-", "overhead-line", "underground-vault", "district-steam", "microgrid-", "plant-watch", "pwr-")),
+    ("SECTOR-STORAGE-FUEL", ("battery-watch", "pipeline-", "ev-charger", "bess-", "hydrogen-", "lng-cryo", "refinery-flare", "stor-")),
+    ("SECTOR-RAIL-ROAD", ("structural-watch", "rail-", "tunnel-", "bridge-", "elevator-", "metro-third", "hazmat-tanker", "parking-garage", "ev-tunnel", "ambulance-fleet", "road-")),
+    ("SECTOR-AIR-SEA", ("aero-watch", "maritime-hull", "aviation-", "ferry-lithium", "port-crane", "runway-ice", "aircraft-battery", "cablecar-", "suspension-bridge", "sea-")),
+    ("SECTOR-RESPONDER-MINE", ("mine-", "lifesupport", "responder", "confined-space", "firefighter-", "wildland-crew", "diver-commercial", "trench-collapse", "resp-", "work-")),
+    ("SECTOR-INDUSTRIAL-CHEM", ("industrial-watch", "crane-", "coldstorage", "scaffold-wind", "chem-", "foundry-", "sawmill-", "manure-pit", "cold-room", "shipyard-", "biolab-", "semiconductor-", "ind-")),
+    ("SECTOR-CYBER-CRITICAL", ("datacenter-", "scada-plc", "edge-sensor", "hospital-ehr", "med-device-network", "dispatch-911", "water-scada", "grid-synchrophasor", "telecom-cell", "tls-cert", "iot-firmware", "ai-power-grid", "ai-hardware", "cyber-")),
+    ("SECTOR-PNT-SPACE", ("gnss-spoof", "atc-adsb", "maritime-ais", "subsea-cable", "satellite-ground", "ntp-time", "space-weather", "solar-emp", "pnt-")),
+    ("SECTOR-AI-ROBOTICS", ("robotics", "ai-", "embodied-ai", "surgical-bot", "av-", "drone-", "llm-safety", "rag-poison", "cobot-", "robot-", "rov-", "closed-loop-")),
 )
 
 
@@ -310,16 +302,16 @@ def classify_theater(division_key: str) -> str:
     for theater, prefixes in THEATER_ASSIGNMENT_RULES:
         if any(division_key.startswith(p) for p in prefixes):
             return theater
-    return "HOROLOG-INDUSTRIAL-CHEM"
+    return "SECTOR-INDUSTRIAL-CHEM"
 
 
 class MultiHorologCommand:
     """
-    25-Horolog Multi-General High Command (24 Theater Horolog Generals + 1 Supreme Joint General = 25 x 312 = 7,800 connections):
-      - Each of the 24 Theater Horolog Generals commands its own dedicated GuardianAngelArmy
-        (Frontline Angels -> Sergeants -> 24 Theater Colonels = 576 Colonels -> 25-trace Horolog-312 pack).
-      - Horolog General #25 (HOROLOG-SUPREME) maps ALL 24 Theater Horolog Generals EXACTLY 1-to-1
-        onto its 24 Primary Traces + Trace 25 Global Strategic Consensus!
+    Guardian-Angel v5.0.0 Archangel High Command (600 Divisions across 24 Operational Sectors,
+    commanded by 7 Archangels & EXACTLY 8 Parallel Horologs — zero legacy Theater Horolog sprawl):
+      - Supreme General Michael (Dual-Speed Pair): Horolog-Michael-Fast + Horolog-Michael-Slow
+      - 6 Specialist Archangels: Horolog-Raphael, Horolog-Gabriel, Horolog-Uriel,
+        Horolog-Zadkiel, Horolog-Jophiel, Horolog-Chamuel
     """
 
     def __init__(self, specs: Optional[Sequence[DomainSpec]] = None, ema_alpha: Optional[float] = None):
@@ -332,7 +324,9 @@ class MultiHorologCommand:
             for t, t_specs in self.by_theater.items()
             if t_specs
         }
-        self.n_horologs = len(self.theater_armies) + 1  # 24 Theater Generals + 1 Supreme Joint General = 25!
+        self.archangel_hq = ArchangelHighCommand()
+        self.n_archangels = 7
+        self.n_horologs = self.archangel_hq.total_horolog_count  # EXACTLY 8 Parallel Archangel Horologs
         self.total_connections = self.n_horologs * 312
 
     def fit_baselines(self, calm_by_division: Dict[str, Sequence[np.ndarray]]) -> Dict[str, object]:
@@ -362,19 +356,20 @@ class MultiHorologCommand:
 
         if len(crisis_theaters) >= 2:
             supreme_tier = "HIGH"
-            supreme_verdict = f"CROSS_THEATER_PLANETARY_CASCADE ({len(crisis_theaters)}/{len(self.theater_armies)} Horolog Theaters in crisis)"
+            supreme_verdict = f"CROSS_SECTOR_PLANETARY_CASCADE ({len(crisis_theaters)}/{len(self.theater_armies)} Sectors in crisis)"
         elif len(crisis_theaters) == 1:
             supreme_tier = "HIGH" if max_z >= 4.0 else "ELEVATED"
-            supreme_verdict = f"SINGLE_THEATER_CRISIS ({crisis_theaters[0]})"
+            supreme_verdict = f"SINGLE_SECTOR_CRISIS ({crisis_theaters[0]})"
         elif total_flips > 0 or total_flats > 0:
             supreme_tier = "SENSOR_ALERT"
-            supreme_verdict = f"THEATER_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
+            supreme_verdict = f"SECTOR_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
         else:
             supreme_tier = "CALM"
-            supreme_verdict = f"ALL_{self.n_horologs}_HOROLOGS_CALM"
+            supreme_verdict = f"ALL_{self.n_horologs}_ARCHANGEL_HOROLOGS_CALM"
 
         return {
             "label": label,
+            "n_archangels": self.n_archangels,
             "n_horologs": self.n_horologs,
             "total_connections": self.total_connections,
             "supreme_tier": supreme_tier,
@@ -392,20 +387,20 @@ class MultiHorologCommand:
         calm_joint_snaps: Sequence[Dict[str, object]],
         live_joint_snaps: Sequence[Dict[str, object]],
     ) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
-        """Produce full (n_win, 25, 128, 2) Horolog-312 packs for ALL 24 Theater Generals + 1 Supreme General!"""
-        packs: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        """Produce (n_win, 25, 128, 2) tensor packs for ONLY the 8 Parallel Archangel Horologs."""
         theater_names = list(self.theater_armies.keys())
-        for t in theater_names:
-            c_sub = [s["theaters"][t] for s in calm_joint_snaps]
-            l_sub = [s["theaters"][t] for s in live_joint_snaps]
-            h, l, _, _ = pack_army_to_horolog_general(c_sub, l_sub)
-            packs[t] = (h, l)
+        live_sup = list(live_joint_snaps)
+        while len(live_sup) < 4:
+            live_sup.append(live_sup[-1])
 
-        # Supreme Joint General (#25): EXACT 1-to-1 — 24 Theater Horolog Generals -> 24 Primary Traces + Trace 25 Global HQ!
-        def _joint_pack(seq: Sequence[Dict[str, object]]) -> np.ndarray:
+        def _joint_pack(seq: Sequence[Dict[str, object]], target_arch: Optional[str] = None) -> np.ndarray:
             arr = np.zeros((len(seq), 25, 128, 2), dtype=np.float64)
+            selected = [
+                t for t in theater_names
+                if target_arch is None or route_division_to_archangel(t) == target_arch
+            ] or theater_names
             for wi, s in enumerate(seq):
-                for ti, t in enumerate(theater_names[:24]):
+                for ti, t in enumerate(selected[:24]):
                     ts = s["theaters"][t]
                     cc = ts["command_chain"]
                     arr[wi, ti, :, 0] = float(ts["max_unified_z"])
@@ -414,13 +409,16 @@ class MultiHorologCommand:
                 arr[wi, 24, :, 1] = float(len(s["crisis_theaters"])) / max(1, len(theater_names))
             return arr
 
-        live_sup = list(live_joint_snaps)
-        while len(live_sup) < 4:
-            live_sup.append(live_sup[-1])
-        packs["HOROLOG-SUPREME"] = (_joint_pack(calm_joint_snaps), _joint_pack(live_sup))
+        packs: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        for pid, prof in ARCHANGEL_PROFILES.items():
+            arch_filter = None if pid.startswith("michael_") else pid
+            packs[prof.horolog_name] = (_joint_pack(calm_joint_snaps, arch_filter), _joint_pack(live_sup, arch_filter))
         return packs
 
-    pack_all_7_horologs = pack_all_horologs
+    pack_all_archangel_horologs = pack_all_horologs
+
+
+ArchangelArmyCommand = MultiHorologCommand
 
 
 def run_self_test(show_general: bool = True) -> None:
@@ -431,10 +429,10 @@ def run_self_test(show_general: bool = True) -> None:
     total_ch = sum(len(s.channels) for s in specs)
     assert len(specs) == len(ARMY_25_DIVISIONS) and len(specs) == 600, f"Expected 600 divisions, got {len(specs)}"
 
-    # Fast verification via Vectorized 25-Horolog High Command + serial MultiHorologCommand structural check!
+    # Fast verification via Vectorized 8-Horolog Archangel Command + serial MultiHorologCommand structural check!
     from guardian_angel_vector_legion import VectorizedMultiHorologCommand
     mhc = MultiHorologCommand()
-    assert mhc.n_horologs == 25 and mhc.total_connections == 7800, f"Expected 25/7800, got {mhc.n_horologs}/{mhc.total_connections}"
+    assert mhc.n_horologs == 8 and mhc.total_connections == 2496, f"Expected 8/2496, got {mhc.n_horologs}/{mhc.total_connections}"
 
     # Verify full serial 600-division fit + 1 calm + 1 multi-attack step
     aud = army.fit_baselines({s.key: [_gen_synthetic_window(s, rng, "calm") for _ in range(4)] for s in specs})
@@ -457,15 +455,15 @@ def run_self_test(show_general: bool = True) -> None:
     h, l, st, meta = pack_army_to_horolog_general(s_calm, [a_mix])
     assert h.shape == (2, 25, 128, 2) and l.shape == (4, 25, 128, 2) and np.isfinite(h).all() and np.isfinite(l).all()
 
-    # Verify vectorized 25-Horolog High Command runs all 600 divisions in milliseconds!
+    # Verify vectorized 7-Archangel / 8-Horolog High Command runs all 600 divisions in milliseconds!
     vcmd = VectorizedMultiHorologCommand.from_army_registry(scale_multiplier=1)
-    assert vcmd.n_horologs == 25 and vcmd.total_connections == 7800
+    assert vcmd.n_horologs == 8 and vcmd.total_connections == 2496
     cli = locate_public_horolog_cli()
     gen_str = str(cli) if cli else "standalone mode OK (optional: https://github.com/hugstr33s-art/horolog-312)"
     print(
-        f"GUARDIAN-ANGEL GRAND LEGION v{VERSION} (600 DIVISIONS / {total_ch:,} CH + 25 HOROLOG GENERALS / 7,800 CONNECTIONS) PASSED! "
-        f"({s_calm[-1]['command_chain']['n_sergeants']} Sgts | 576 Theater Cols | serial={step_ms:.1f} ms/step | "
-        f"25x Horolog-312 packs={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
+        f"GUARDIAN-ANGEL GRAND LEGION v{VERSION} (600 DIVISIONS / {total_ch:,} CH + 7 ARCHANGELS / 8 PARALLEL HOROLOGS) PASSED! "
+        f"({s_calm[-1]['command_chain']['n_sergeants']} Sgts | 24 Sectors | serial={step_ms:.1f} ms/step | "
+        f"8x Archangel Horolog packs={l.shape} | Horolog CLI: {gen_str}) in {time.perf_counter() - t0:.2f}s"
     )
 
 

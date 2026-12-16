@@ -4,9 +4,8 @@ Guardian-Angel v3.2.0 — The 600-Division Grand Legion (+300 Specialized Life-S
 
 Combined with Core 7 + Medical 10 + Physical/Infra 14 + Human/AI 12 + Pediatric/Child 17 +
 Expanded Corps 72 + Legion 168, this doubles the Army again from 300 -> 600 Distinct Divisions
-(~3,584 simultaneous live channels), commanded by a 25-Horolog Multi-General High Command
-(24 Dedicated Theater Horolog Generals mapped 1-to-1 onto HOROLOG-SUPREME's 24 Primary Traces
-+ Trace 25 Global HQ = 25 x 312 = 7,800 connections), 100% standalone pure NumPy.
+(~3,584 simultaneous live channels), organized across 24 operational sectors under 7 Archangels
+& EXACTLY 8 Parallel Horologs, 100% standalone pure NumPy.
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR CERTIFIED SAFETY DEVICE.
 """

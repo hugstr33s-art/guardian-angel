@@ -1,32 +1,20 @@
 #!/usr/bin/env python3
 """
-Guardian-Angel v3.5.0 — Zero-Blindspot Exact O(1) Directed 5-Lag Gear-Train & 25-Horolog High Command (7,800 Connections).
+Guardian-Angel v5.0.0 (Archangel Edition) — Zero-Blindspot Exact O(1) Directed 5-Lag Gear-Train
+& 600-Division Vectorized Grand Legion Under 7 Archangels & 8 Parallel Horologs.
 
-Upgrades the 25-Horolog High Command (24 Dedicated Theater Horolog Generals mapped 1-to-1 onto
-HOROLOG-SUPREME's 24 Primary Traces + Trace 25 Global HQ = 25 x 312 = 7,800 connections) with:
+Runs all 600 Life-Safety Divisions across 24 operational sectors under 7 Archangels & EXACTLY 8
+Parallel Horologs (`Michael-Fast`, `Michael-Slow`, `Raphael`, `Gabriel`, `Uriel`, `Zadkiel`,
+`Jophiel`, `Chamuel`) with:
   1. Optimized Cache-Tiled `float32` Batch Engine (`VectorizedMultiHorologCommand`) with fast
      vectorized Hard Life-Safety Bounds (`DEFAULT_LIFE_SAFETY_BOUNDS`) enforced BEFORE flatline /
      polarity-flip checks (pinned-flat 0 bpm or 250 ppm CO NEVER masks as a dead wire!).
   2. Zero-Blindspot 4-Gear Horolog Gear-Train Streaming Engine (`HorologGearTrainCommand`):
-       - Gear 1 (Exact O(1) Directed Fast Escapement on 100% of Angels every tick):
-           * Exact O(1) uint8 Hard Life-Safety Bounds (0-tick delay, zero missed hard breaches).
-           * Exact O(1) Shifted Running Mean/Std (`S`, `Q`, periodic 1/256 drift-free re-sync).
-           * Exact O(1) Incremental Directed Lag Covariance Tracker across ALL active lags
-             `(1, 2, 4, 8, 16)`: `C_k += outer(y[t-k], y[t]) - outer(y[old], y[old+k])` with exact
-             running edge sums `S_L[k], S_R[k]` -> recovers exact normalized `(L, C, C)` `cross_sig`
-             and `auto_even` on EVERY tick with ZERO Hadamard projection collisions, ZERO lag-0
-             blindspots, ZERO Frobenius-norm-invariance blindspots, and ZERO Vernier delay!
-           * Exact Dominant-Address / Signed-Value / Runner-Up / Margin / Lag / Tie-Status Tracker
-             (qualified against calm baseline margin floor so noisy near-ties never chatter, while
-             decisive internal pair migrations like `(1,2)->(0,1)` or `(7,3)->(3,10)` fire on Tick 0!).
-       - Gear 2 (16:1 Slow-Drift Macro Gear): Ticks once every 16 fast ticks (<6% CPU) to detect
-         silent creeping deterioration (NICU late-onset sepsis HRV flattening, gradual labor hypoxia,
-         creeping CO/radon buildup, vaccine cold-chain warming) invisible to short windows.
-       - Gear 3 (Event-Triggered 1-ch Wire-Flip Separator): Runs ONLY on units with `rms_z >= 2.0`
-         (~0% overhead on calm units) directly on the already-exact `cross_sig` without re-scanning T!
-       - Gear 4 (Cohort / Ward Resonance + 25-Horolog Rollup): Correlated sub-threshold stress
-         (`>= 3` Angels under one Colonel at `1.6σ..2.99σ`) fires `COHORT_RESONANCE` before any
-         single unit crosses solo crisis!
+       - Gear 1 (Exact O(1) Directed Fast Escapement on 100% of Angels every tick).
+       - Gear 2 (16:1 Slow-Drift Macro Gear): Silent creeping deterioration detection.
+       - Gear 3 (Event-Triggered 1-ch Wire-Flip Separator): Runs ONLY on units with `rms_z >= 2.0`.
+       - Gear 4 (Cohort / Ward Resonance + 8-Horolog Archangel Rollup): Correlated sub-threshold stress
+         (`>= 3` Angels under one Colonel at `1.6σ..2.99σ`) fires `COHORT_RESONANCE` before solo crisis!
 
 RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR CERTIFIED SAFETY DEVICE.
 """
@@ -48,7 +36,7 @@ from guardian_angel_domain_bus import (
 )
 from guardian_angel_vector_fleet import DEFAULT_FAST_LAGS
 
-VERSION = "3.6.0"
+VERSION = "5.0.0"
 
 
 def _gen_batch_f32(n_units: int, n_rows: int, n_ch: int, rng: np.random.Generator) -> np.ndarray:
@@ -152,9 +140,9 @@ def _compute_tile_signatures_f32(
 
 class VectorizedMultiHorologCommand:
     """
-    Cache-Tiled float32 Batch-Vectorized 25-Horolog High Command:
-    24 Dedicated Theater Horolog Generals (576 Colonels) mapped 1-to-1 onto HOROLOG-SUPREME
-    = 25 Horolog Generals x 312 connections = 7,800 connections!
+    Cache-Tiled float32 Batch-Vectorized 600-Division Grand Legion Command:
+    24 Operational Sectors rolled up under 7 Archangels & EXACTLY 8 Parallel Horologs
+    (Michael-Fast + Michael-Slow + Raphael, Gabriel, Uriel, Zadkiel, Jophiel, Chamuel).
     """
 
     def __init__(
@@ -170,7 +158,8 @@ class VectorizedMultiHorologCommand:
         self.n_units = len(self.specs)
         self.theater_names = list(theater_names)
         self.n_theaters = len(self.theater_names)
-        self.n_horologs = self.n_theaters + 1  # 24 Theater Generals + 1 Supreme Joint General = 25!
+        self.n_archangels = 7
+        self.n_horologs = 8  # EXACTLY 8 Parallel Archangel Horologs (Michael Fast+Slow + 6 Specialists)
         self.total_connections = self.n_horologs * 312
         self.enforce_hard_bounds = bool(enforce_hard_bounds)
         self.lags = tuple(lags)
@@ -425,24 +414,25 @@ class VectorizedMultiHorologCommand:
         crisis_theaters = [self.theater_names[i] for i in range(self.n_theaters) if theater_real_cnt[i] > 0]
         if total_hard > 0:
             supreme_tier = "CRITICAL"
-            supreme_verdict = f"CRITICAL_HARD_LIMIT_BREACH ({total_hard} units across {len(crisis_theaters)}/{self.n_theaters} Theaters)"
+            supreme_verdict = f"CRITICAL_HARD_LIMIT_BREACH ({total_hard} units across {len(crisis_theaters)}/{self.n_theaters} Sectors)"
         elif len(crisis_theaters) >= 2:
             supreme_tier = "HIGH"
-            supreme_verdict = f"CROSS_THEATER_PLANETARY_CASCADE ({len(crisis_theaters)}/{self.n_theaters} Horolog Theaters in crisis)"
+            supreme_verdict = f"CROSS_SECTOR_PLANETARY_CASCADE ({len(crisis_theaters)}/{self.n_theaters} Sectors in crisis)"
         elif len(crisis_theaters) == 1:
             supreme_tier = "HIGH" if global_max_z >= 4.0 else "ELEVATED"
-            supreme_verdict = f"SINGLE_THEATER_CRISIS ({crisis_theaters[0]})"
+            supreme_verdict = f"SINGLE_SECTOR_CRISIS ({crisis_theaters[0]})"
         elif total_flips > 0 or total_flats > 0:
             supreme_tier = "SENSOR_ALERT"
-            supreme_verdict = f"THEATER_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
+            supreme_verdict = f"SECTOR_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
         else:
             supreme_tier = "CALM"
-            supreme_verdict = f"ALL_{self.n_horologs}_HOROLOGS_CALM"
+            supreme_verdict = f"ALL_{self.n_horologs}_ARCHANGEL_HOROLOGS_CALM"
 
         return {
             "label": label,
             "n_units": N,
             "n_channels_actual": self.n_channels_actual,
+            "n_archangels": self.n_archangels,
             "n_horologs": self.n_horologs,
             "total_connections": self.total_connections,
             "supreme_tier": supreme_tier,
@@ -459,39 +449,36 @@ class VectorizedMultiHorologCommand:
             "theater_crisis_cols": theater_crisis_cols,
         }
 
-    def pack_all_25_horologs(
+    def pack_all_archangel_horologs(
         self,
         calm_snaps: Sequence[Dict[str, object]],
         live_snaps: Sequence[Dict[str, object]],
     ) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
-        """Emit full (n_win, 25, 128, 2) Horolog-312 tensor packs for ALL 24 Theater Generals + 1 Supreme General!"""
+        """Emit (n_win, 25, 128, 2) tensor packs for ONLY the 8 Parallel Archangel Horologs."""
+        from guardian_angel_archangels import ARCHANGEL_PROFILES, route_division_to_archangel
+
         live_seq = list(live_snaps)
         while len(live_seq) < 4:
             live_seq.append(live_seq[-1])
 
-        def _pack_theater(seq: Sequence[Dict[str, object]], ti: int) -> np.ndarray:
+        def _pack_archangel(seq: Sequence[Dict[str, object]], arch_filter: Optional[str]) -> np.ndarray:
             arr = np.zeros((len(seq), 25, 128, 2), dtype=np.float64)
+            sel = [
+                ti for ti, tn in enumerate(self.theater_names)
+                if arch_filter is None or route_division_to_archangel(tn) == arch_filter
+            ] or list(range(self.n_theaters))
             for wi, s in enumerate(seq):
-                arr[wi, :24, :, 0] = s["theater_col_ch0"][ti, :, None]
-                arr[wi, :24, :, 1] = s["theater_col_ch1"][ti, :, None]
-                arr[wi, 24, :, 0] = float(s["theater_max_z"][ti])
-                arr[wi, 24, :, 1] = float(s["theater_crisis_cols"][ti]) / 24.0
-            return arr
-
-        def _pack_supreme(seq: Sequence[Dict[str, object]]) -> np.ndarray:
-            arr = np.zeros((len(seq), 25, 128, 2), dtype=np.float64)
-            for wi, s in enumerate(seq):
-                n_t = min(24, self.n_theaters)
-                arr[wi, :n_t, :, 0] = s["theater_max_z"][:n_t, None]
-                arr[wi, :n_t, :, 1] = (s["theater_crisis_cols"][:n_t] / 24.0)[:, None]
+                for slot, ti in enumerate(sel[:24]):
+                    arr[wi, slot, :, 0] = float(s["theater_max_z"][ti])
+                    arr[wi, slot, :, 1] = float(s["theater_crisis_cols"][ti]) / 24.0
                 arr[wi, 24, :, 0] = float(s["max_unified_z"])
                 arr[wi, 24, :, 1] = float(len(s["crisis_theaters"])) / max(1, self.n_theaters)
             return arr
 
         packs: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
-        for ti, tname in enumerate(self.theater_names):
-            packs[tname] = (_pack_theater(calm_snaps, ti), _pack_theater(live_seq, ti))
-        packs["HOROLOG-SUPREME"] = (_pack_supreme(calm_snaps), _pack_supreme(live_seq))
+        for pid, prof in ARCHANGEL_PROFILES.items():
+            arch_filter = None if pid.startswith("michael_") else pid
+            packs[prof.horolog_name] = (_pack_archangel(calm_snaps, arch_filter), _pack_archangel(live_seq, arch_filter))
         return packs
 
 
@@ -1058,27 +1045,28 @@ class HorologGearTrainCommand(VectorizedMultiHorologCommand):
 
         if total_hard > 0:
             supreme_tier = "CRITICAL"
-            supreme_verdict = f"CRITICAL_HARD_LIMIT_BREACH ({total_hard} units across {len(crisis_theaters)}/{self.n_theaters} Theaters)"
+            supreme_verdict = f"CRITICAL_HARD_LIMIT_BREACH ({total_hard} units across {len(crisis_theaters)}/{self.n_theaters} Sectors)"
         elif len(crisis_theaters) >= 2:
             supreme_tier = "HIGH"
-            supreme_verdict = f"CROSS_THEATER_PLANETARY_CASCADE ({len(crisis_theaters)}/{self.n_theaters} Horolog Theaters in crisis)"
+            supreme_verdict = f"CROSS_SECTOR_PLANETARY_CASCADE ({len(crisis_theaters)}/{self.n_theaters} Sectors in crisis)"
         elif len(crisis_theaters) == 1:
             supreme_tier = "HIGH" if global_max_z >= 4.0 else "ELEVATED"
-            supreme_verdict = f"SINGLE_THEATER_CRISIS ({crisis_theaters[0]})"
+            supreme_verdict = f"SINGLE_SECTOR_CRISIS ({crisis_theaters[0]})"
         elif cohort_colonels > 0:
             supreme_tier = "ELEVATED" if len(cohort_theaters) == 1 else "HIGH"
-            supreme_verdict = f"COHORT_RESONANCE_EARLY_WARNING ({cohort_colonels} Colonels across {len(cohort_theaters)} Theaters)"
+            supreme_verdict = f"COHORT_RESONANCE_EARLY_WARNING ({cohort_colonels} Colonels across {len(cohort_theaters)} Sectors)"
         elif total_flips > 0 or total_flats > 0:
             supreme_tier = "SENSOR_ALERT"
-            supreme_verdict = f"THEATER_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
+            supreme_verdict = f"SECTOR_SENSOR_ALERT (flips={total_flips}, flats={total_flats})"
         else:
             supreme_tier = "CALM"
-            supreme_verdict = f"ALL_{self.n_horologs}_HOROLOGS_CALM"
+            supreme_verdict = f"ALL_{self.n_horologs}_ARCHANGEL_HOROLOGS_CALM"
 
         return {
             "label": label,
             "n_units": N,
             "n_channels_actual": self.n_channels_actual,
+            "n_archangels": self.n_archangels,
             "n_horologs": self.n_horologs,
             "total_connections": self.total_connections,
             "supreme_tier": supreme_tier,
@@ -1183,10 +1171,10 @@ def _gear_shard_worker(args: Tuple[int, List[int], int, bool]) -> Tuple[int, int
 
 
 def run_max_enlistment_benchmark(scales: Sequence[int] = (1, 16, 80, 160, 240)) -> None:
-    """Measure multi-core batch max enlistment scaling under 25 Horolog Generals (7,800 connections)."""
+    """Measure multi-core batch max enlistment scaling under 7 Archangels & 8 Parallel Horologs."""
     n_cores = os.cpu_count() or 1
     shards = [list(range(i, 24, n_cores)) for i in range(n_cores)]
-    print(f"=== GUARDIAN-ANGEL v{VERSION} BATCH MAX-ENLISTMENT ({n_cores} CORES | 25 HOROLOGS / 7,800 CONNECTIONS) ===")
+    print(f"=== GUARDIAN-ANGEL v{VERSION} BATCH MAX-ENLISTMENT ({n_cores} CORES | 7 ARCHANGELS / 8 PARALLEL HOROLOGS) ===")
     for mult in scales:
         with concurrent.futures.ProcessPoolExecutor(max_workers=n_cores) as ex:
             outs = list(ex.map(_shard_worker, [(mult, shards[i], 40000 + mult * 10 + i, True) for i in range(n_cores)]))
@@ -1207,7 +1195,7 @@ def run_gear_train_benchmark(scales: Sequence[int] = (1, 16, 80, 300, 500)) -> N
     """Measure multi-core Zero-Blindspot Exact O(1) Directed 5-Lag Gear-Train scaling on all CPU cores."""
     n_cores = os.cpu_count() or 1
     shards = [list(range(i, 24, n_cores)) for i in range(n_cores)]
-    print(f"=== GUARDIAN-ANGEL v{VERSION} ZERO-BLINDSPOT EXACT O(1) DIRECTED 5-LAG GEAR-TRAIN ({n_cores} CORES | 25 HOROLOGS / 7,800 CONNECTIONS) ===")
+    print(f"=== GUARDIAN-ANGEL v{VERSION} ZERO-BLINDSPOT EXACT O(1) DIRECTED 5-LAG GEAR-TRAIN ({n_cores} CORES | 7 ARCHANGELS / 8 PARALLEL HOROLOGS) ===")
     for mult in scales:
         with concurrent.futures.ProcessPoolExecutor(max_workers=n_cores) as ex:
             outs = list(ex.map(_gear_shard_worker, [(mult, shards[i], 60000 + mult * 10 + i, True) for i in range(n_cores)]))
@@ -1225,13 +1213,13 @@ def run_gear_train_benchmark(scales: Sequence[int] = (1, 16, 80, 300, 500)) -> N
 
 
 def run_self_test() -> None:
-    """Verify v3.5.0 Batch + Zero-Blindspot Exact O(1) Directed 5-Lag Gear-Train + Lumen's 2 Regression Tests!"""
+    """Verify v5.0.0 Batch + Zero-Blindspot Exact O(1) Directed 5-Lag Gear-Train + Lumen's 2 Regression Tests!"""
     t0 = time.perf_counter()
     rng = np.random.default_rng(32500)
 
-    # 1. Full 600-Division Batch Grand Legion (3,584 live ch) under 25 Horolog Generals (7,800 connections)
+    # 1. Full 600-Division Batch Grand Legion (3,584 live ch) under 7 Archangels & EXACTLY 8 Parallel Horologs
     cmd = VectorizedMultiHorologCommand.from_army_registry(scale_multiplier=1, enforce_hard_bounds=False)
-    assert cmd.n_units == 600 and cmd.n_horologs == 25 and cmd.total_connections == 7800
+    assert cmd.n_units == 600 and cmd.n_horologs == 8 and cmd.total_connections == 2496
     cal = np.stack([_gen_batch_f32(cmd.n_units, 64, cmd.c_max, rng) for _ in range(4)], axis=0)
     aud = cmd.fit_baseline(cal)
     assert aud["all_clean"]
@@ -1260,11 +1248,11 @@ def run_self_test() -> None:
     for idx in other[6:12]:
         atk_x[idx, :, -1] = atk_x[idx, :, -1].mean()
 
-    sa = cmd.step(atk_x, label="PLANETARY_12_THEATER_CASCADE")
+    sa = cmd.step(atk_x, label="PLANETARY_12_SECTOR_CASCADE")
     assert sa["supreme_tier"] == "HIGH" and len(sa["crisis_theaters"]) == 12
     assert sa["real_shift_count"] == 12 and sa["pure_flip_count"] == 6 and sa["flat_count"] == 6
-    packs25 = cmd.pack_all_25_horologs(sc[:2], [sa])
-    assert len(packs25) == 25 and all(lp.shape == (4, 25, 128, 2) and np.isfinite(lp).all() for _, lp in packs25.values())
+    packs8 = cmd.pack_all_archangel_horologs(sc[:2], [sa])
+    assert len(packs8) == 8 and all(lp.shape == (4, 25, 128, 2) and np.isfinite(lp).all() for _, lp in packs8.values())
 
     # 2. Vectorized Hard Life-Safety Bounds test (pinned-flat 0 bpm HR MUST fire CRITICAL, NEVER flatline!)
     cmd_hb = VectorizedMultiHorologCommand.from_army_registry(scale_multiplier=1, enforce_hard_bounds=True)
