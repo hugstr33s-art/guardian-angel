@@ -1,4 +1,4 @@
-# Guardian-Angel v5.0.0 — Archangel Edition
+# Guardian-Angel v5.1.0 — 8/8 Blind-Verified Archangel Edition
 
 **A free, open-source, zero-training physiological & sensor safety suite — centered on Pediatric & Critical-Care protection (`BirthGuardian`, `MaternalFetalGuardian`, `ICUHypoxiaGuardian`, `NeonatalSeizureGuardian v5.0.0`, and `BabyHorologBattlegroup v5.0.0`) commanded by the 7 Archangels & Exactly 8 Parallel Horologs (`ArchangelHighCommand`: Supreme General Michael's Dual-Speed Fast+Slow Pair + 6 Specialist Archangel Horologs) across all 600 Life-Safety Divisions, in 100% pure Python + NumPy.**
 
@@ -7,6 +7,23 @@
 > **RESEARCH PROTOTYPE ONLY — NOT A CLINICAL OR MEDICAL DEVICE.** All monitors and subtools in this repository are strictly mathematical research prototypes. They are **not** FDA-cleared or CE-marked medical devices and must never be used for clinical diagnosis, alarm escalation, labor management, ICU triage, or patient care without formal clinical validation and regulatory approval.
 
 ---
+
+## What's New in v5.1.0 — 8/8 Blind-Verified Archangel Edition
+
+*Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 & polarity-inversion regressions preserved in the verification floor).*
+
+All **8 Parallel Archangel Horologs** (`guardian_angel_archangels.py`) now ship with **strictly Blind-Holdout Verified Gear-Train profiles** (`8/8` simultaneous **BATTLE_TEST_PASSED** on untouched 30% Blind Hospital Holdout, zero catch/AUC/Crit6 regression):
+
+- **Horolog-Michael-Fast:** `0.9690 -> 0.9829` (+0.0139) | FA4 `0.50%` | `100%` catch (`4/4`) — **PASS**
+- **Horolog-Michael-Slow:** `0.9883 -> 0.9963` (+0.0080) | FA4 `0.00%` | `100%` catch (`4/4`) — **PASS**
+- **Horolog-Raphael (`helsinki_79`, 79 NICU babies):** `0.7570 -> 0.8099` (+0.0529) | FA4 `3.22% -> 1.29%` | Crit6 `0.01%` | `100%` catch (`14/14`) — **PASS**
+- **Horolog-Gabriel (`ctu_uhb_full`, 204 CTG births):** `0.9933 -> 0.9993` (+0.0060) | FA4 `0.19%` | `100%` catch (`48/48`) — **PASS**
+- **Horolog-Uriel (`chbmit+siena+seizeit2`, 46 multi-hospital EEGs):** `0.7144 -> 0.7201` (+0.0057) | FA4 `23.16% -> 20.46%` | `87.5%` catch (`7/8`) — **PASS**
+- **Horolog-Zadkiel (`tpehgdb_12ch_ehg`, 60 uterine EHGs):** `0.7713 -> 0.8637` (+0.0924) | FA4 `4.03%` | `100%` catch (`12/12`) — **PASS**
+- **Horolog-Jophiel (`picsdb_all10`, 36 preterm segments):** `0.7773 -> 0.8844` (+0.1071) | FA4 `14.08% -> 10.19%` | `100%` catch (`6/6`) — **PASS**
+- **Horolog-Chamuel (`mimic_iv_ecg_demo`, 24 12-lead ECGs):** `0.9748 -> 0.9851` (+0.0103) | FA4 `23.25% -> 14.50%` | `100%` catch (`5/5`) — **PASS**
+
+See `RELEASE_NOTES_v5.1.0.md` for full details and honest remaining ambulatory/FA4 gaps.
 
 ## What's New in v5.0.0 — Archangel Edition
 

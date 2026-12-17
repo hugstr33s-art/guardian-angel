@@ -12,8 +12,8 @@ import os
 import subprocess
 import sys
 
-VERSION = "5.0.0"
-ENGINE_VERSION = "5.0.0"
+VERSION = "5.1.0"
+ENGINE_VERSION = "5.1.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 MONITORS = {
