@@ -47,5 +47,5 @@ During v5.0.0 development, automated Leave-One-Feature-Out Ablation on a strict 
 ## Verification
 - `python guardian_angel_suite.py --monitor archangels --self-test`
 - `python guardian_angel_suite.py --self-test-all` (17/17 standalone core self-tests)
-- `python test_full_system_gauntlet.py`
-- `python test_1000_patient_gauntlet.py`
+- `python tests/test_full_system_gauntlet.py`
+- `python tests/test_1000_patient_gauntlet.py`
