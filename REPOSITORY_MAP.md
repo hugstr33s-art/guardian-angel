@@ -18,7 +18,7 @@ to the whole repository.
 | `run_all_self_tests.py` | Aggregate standalone self-test runner |
 | `benchmarks/` | Research benchmark scripts |
 | `benchmarks/results/` | Recorded benchmark output snapshots |
-| `RELEASE_NOTES_v*.md` | Release history; latest is `RELEASE_NOTES_v5.1.0.md` |
+| `docs/releases/RELEASE_NOTES_v*.md` | Release history; latest is `RELEASE_NOTES_v5.1.0.md` |
 | `docs/` | User manuals and project documentation |
 | `wm_compact.py` | Compact Watchmaker compatibility interface |
 

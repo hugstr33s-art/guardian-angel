@@ -25,7 +25,7 @@ All **8 Parallel Archangel Horologs** (`guardian_angel_archangels.py`) now ship 
 - **Horolog-Jophiel (`picsdb_all10`, 36 preterm segments):** `0.7773 -> 0.8844` (+0.1071) | FA4 `14.08% -> 10.19%` | `100%` catch (`6/6`) — **PASS**
 - **Horolog-Chamuel (`mimic_iv_ecg_demo`, 24 12-lead ECGs):** `0.9748 -> 0.9851` (+0.0103) | FA4 `23.25% -> 14.50%` | `100%` catch (`5/5`) — **PASS**
 
-See `RELEASE_NOTES_v5.1.0.md` for full details and honest remaining ambulatory/FA4 gaps.
+See the [v5.1.0 release notes](docs/releases/RELEASE_NOTES_v5.1.0.md) for full details and remaining ambulatory/FA4 gaps.
 
 ## What's New in v5.0.0 — Archangel Edition
 
