@@ -74,7 +74,7 @@ All benchmarks below are **100% standalone pure NumPy, strictly causal (zero fut
 
 2. **Intrapartum Labor — PhysioNet CTU-UHB (552 births, 544 valid)**: `BirthGuardian` (early-to-late baseline drift + UC→FHR 12–48s late-decel lag coupling + 5-min acute brady anti-dilution) lifted severe acidemia (`pH <= 7.05`) AUC `0.7598 -> 0.7803` (Q4/Q1 risk gap `6.5x -> 28.0x`), Emergency C-Section AUC `0.5232 -> 0.5895`, and 30–60 min early AUC to `0.7002` (`0.7217` on C-Sections).
 3. **Preterm NICU — PhysioNet PICS (`infant1`..`infant4`, 180 hrs, 195 `<100 bpm` crises)**: `ICUHypoxiaGuardian` hit `100.0%` (`195/195`) bradycardia recall and `35.4%` (`69/195`) pre-bradycardia (`-60s..-5s`) warning; strictly pre-threshold (`HR >= 110 bpm`) CSD + RR_CV hits `0.5969` AUC 30s–3.5m early.
-4. **Verification Floor**: `python guardian_angel_suite.py --self-test-all` (**16/16 PASS**), `python test_full_system_gauntlet.py` (**7/7 suites / 8,242 checks PASS**), plus Lumen's two Tick-0 regressions (`(7,3)->(3,10)` and `(1,2)->(0,1)` at lag 8).
+4. **Verification Floor**: `python guardian_angel_suite.py --self-test-all` (**16/16 PASS**), `python tests/test_full_system_gauntlet.py` (**7/7 suites / 8,242 checks PASS**), plus Lumen's two Tick-0 regressions (`(7,3)->(3,10)` and `(1,2)->(0,1)` at lag 8).
 
 ---
 
@@ -268,6 +268,8 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | `guardian_angel_vector_fleet.py` | Batch-vectorized `(N, T, C)` pure-NumPy fleet engine (1,000–10,000+ streams). |
 | `guardian_angel_army.py` | 4-tier hierarchical command bus (43 divisions / 242 channels) + ceiling test. |
 | `benchmarks/benchmark_v25_ironclad.py` | Reproducible blind, adversarial, SNR, startup-contamination, and null-control benchmark. |
+| `tests/test_full_system_gauntlet.py` | End-to-end safety, CLI integration, and hostile-input test suite. |
+| `tests/test_1000_patient_gauntlet.py` | Synthetic 1,000-stream robustness stress suite. |
 | `run_all_self_tests.py` | Runs the complete core and full self-test suite. |
 | `guardian_angel_horolog_bridge.py` | Optional bridge to public [Horolog-312](https://github.com/hugstr33s-art/horolog-312) (never required). |
 

@@ -14,7 +14,8 @@ to the whole repository.
 | `guardian_angel_suite.py` | Main suite and command-line entry point |
 | `guardian_angel_*.py` | Current suite modules: orchestration, signal integrity, domains, and monitors |
 | `subtools/` | Standalone Breath-Watch, Heart-Watch, Night-Watch, and open-source research tools |
-| `run_all_self_tests.py`, `test_*.py` | Self-test and integration/gauntlet runners |
+| `tests/` | Full-system and 1,000-stream gauntlet runners |
+| `run_all_self_tests.py` | Aggregate standalone self-test runner |
 | `benchmarks/` | Research benchmark scripts |
 | `benchmarks/results/` | Recorded benchmark output snapshots |
 | `RELEASE_NOTES_v*.md` | Release history; latest is `RELEASE_NOTES_v5.1.0.md` |
