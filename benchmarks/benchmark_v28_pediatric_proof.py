@@ -21,11 +21,15 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from guardian_angel_io import load_any_timeseries, load_wfdb
 from guardian_angel_pediatric_core import BirthGuardian, ICUHypoxiaGuardian
@@ -268,7 +272,8 @@ def main() -> None:
     ap.add_argument("--ctu-dir", default="/working_dir/c_4c09104271dc18c8/clinical_data/ctu_uhb")
     ap.add_argument("--bidmc-dir", default="/working_dir/c_4c09104271dc18c8/clinical_data/bidmc_csv")
     ap.add_argument("--nifeadb-dir", default="/working_dir/c_4c09104271dc18c8/clinical_data/nifeadb")
-    ap.add_argument("--out", default="benchmark_v28_pediatric_proof_results.json")
+    default_results = Path(__file__).resolve().parent / "results" / "benchmark_v28_pediatric_proof_results.json"
+    ap.add_argument("--out", default=str(default_results))
     args = ap.parse_args()
 
     out = {

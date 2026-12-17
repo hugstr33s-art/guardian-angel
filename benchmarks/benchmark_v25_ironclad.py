@@ -20,11 +20,15 @@ import csv
 import glob
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from guardian_angel_domain_bus import DomainSpec, NDomainMetaBus
 from guardian_angel_vector_fleet import VectorizedAngelFleet
@@ -286,7 +290,7 @@ def main() -> None:
         "part4_anomaly_free_audit": af_results,
     }
 
-    out_json = Path("benchmark_v25_ironclad_results.json")
+    out_json = Path(__file__).resolve().parent / "results" / "benchmark_v25_ironclad_results.json"
     out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 

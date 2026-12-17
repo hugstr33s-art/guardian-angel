@@ -21,11 +21,15 @@ import csv
 import json
 import os
 from pathlib import Path
+import sys
 import time
 import tracemalloc
 from typing import Dict, List
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from guardian_angel_army import ARMY_ALL_DIVISIONS, GuardianAngelArmy
 from guardian_angel_domain_bus import DomainSpec, UniversalDomainMonitor
@@ -305,7 +309,8 @@ def main() -> None:
         "test_2_real_skab_v27": r2,
         "test_3_vector_fleet_10k_100step": r3,
     }
-    Path("benchmark_v27_long_horizon_results.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    results_path = Path(__file__).resolve().parent / "results" / "benchmark_v27_long_horizon_results.json"
+    results_path.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(f"\n=== ALL 3 LONG-HORIZON ARMY BENCHMARKS COMPLETE in {out['elapsed_sec']}s ===", flush=True)
 
 

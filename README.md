@@ -200,7 +200,7 @@ Run `python guardian_angel_suite.py --list` anytime to see every available monit
 We strictly separate **real clinical cohorts**, **blind real-sensor benchmarks**, and **synthetic CPU throughput**—never mixing them together.
 
 ### 1. Real-Hospital Pediatric & Critical-Care Proof (`v2.8.0` — 601 PhysioNet Recordings, Zero Training)
-Run `python benchmark_v28_pediatric_proof.py` (results saved in `benchmark_v28_pediatric_proof_results.json`) directly on real PhysioNet hospital cohorts using `guardian_angel_pediatric_core.py` + `guardian_angel_io.py`:
+Run `python benchmarks/benchmark_v28_pediatric_proof.py` (results saved in `benchmarks/results/benchmark_v28_pediatric_proof_results.json`) directly on real PhysioNet hospital cohorts using `guardian_angel_pediatric_core.py` + `guardian_angel_io.py`:
 - **PhysioNet CTU-UHB Real Intrapartum Labor Births (`548` loaded, `540` valid scored, `9,753,177` raw samples, `16.4 ms/birth`):**
   - `BirthGuardian` (One-Sided Physiological Home-Anchor + Probe-Dropout Guard, **zero training**): **0.7587 severe acidemia ROC-AUC** (`pH <= 7.05`, `n = 42/540`; shuffled null `0.5030`), **0.7033 clinical acidemia ROC-AUC** (`pH < 7.15`, `n = 101/540`), and **0.6295 low Apgar5 ROC-AUC** (`<= 7`, `n = 46/540`).
   - **6.5× Top-vs-Bottom Quartile Risk Separation:** Bottom quartile severe acidemia = `4/135 (3.0%)` vs. top quartile = `26/135 (19.3%)`.
@@ -220,7 +220,7 @@ Run `python benchmark_v28_pediatric_proof.py` (results saved in `benchmark_v28_p
 - **PhysioNet CTU-UHB Intrapartum CTG:** `0.9200` AUROC on initial `n = 10` cohort; `0.6800` raw `|fleet_tau|` AUROC on scaled `n = 30` blind cohort (double-baselining attenuation transparently tracked as an active optimization target).
 
 ### 3. Reproducible Blind & Adversarial Multi-Sensor Benchmarks (`v2.5.1`–`v2.7.0`)
-Run `python benchmark_v25_ironclad.py` (results saved in `benchmark_v25_ironclad_results.json`) against all 34 real public [SKAB](https://github.com/hugstr33s-art/SKAB) fault files + `anomaly-free.csv` with **onset labels hidden**:
+Run `python benchmarks/benchmark_v25_ironclad.py` (results saved in `benchmarks/results/benchmark_v25_ironclad_results.json`) against all 34 real public [SKAB](https://github.com/hugstr33s-art/SKAB) fault files + `anomaly-free.csv` with **onset labels hidden**:
 - **Blind Detection Accuracy:** **0.8506 mean / 0.8775 median ROC-AUC** (vectorized engine) and **0.8410 mean / 0.8888 median ROC-AUC** (4-domain bus), vs. **0.5042** on a shuffled-label null control.
 - **Noise Immunity (Real Data):** Median ROC-AUC stays steady from Clean (**0.8888**) through +20 dB (**0.8832**), +10 dB (**0.8897**), +3 dB (**0.9065**), and **0 dB SNR (0.9068)**.
 - **Adversarial & Artifact Tests:** **100% (34/34)** flatline detection, **100% (34/34)** stealth mixed-attack detection, **85.3% (29/34)** clean pure-flip rejection.
@@ -257,7 +257,8 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | :--- | :--- |
 | `guardian_angel_suite.py` | **Main entry point** — run any monitor, CSV file, or `--self-test-all` from here. |
 | `guardian_angel_pediatric_core.py` | **v2.8.0 Pediatric & Critical-Care Core** (`BirthGuardian` + `ICUHypoxiaGuardian`). |
-| `benchmark_v28_pediatric_proof.py` | Reproducible 601-recording PhysioNet (CTU-UHB + BIDMC + NIFEADB) clinical proof. |
+| `benchmarks/benchmark_v28_pediatric_proof.py` | Reproducible 601-recording PhysioNet (CTU-UHB + BIDMC + NIFEADB) clinical proof. |
+| `benchmarks/benchmark_full_suite_vs_parts.py` | Integrated suite-vs-components verification benchmark. |
 | `guardian_angel_signal_integrity.py` | Core pure-NumPy dual-layer signal-integrity & artifact engine (v2.2). |
 | `guardian_angel_domain_bus.py` | Universal pluggable N-domain bus + causal baseline contamination guard + HTML reports. |
 | `guardian_angel_medical_specialties.py` | 10 expanded medical specialty definitions (bringing total to 17). |
@@ -266,7 +267,7 @@ Measured on a standard 2-core Linux CPU (7.8 GiB RAM, zero GPU):
 | `guardian_angel_io.py` | Zero-dependency CSV/TSV/NPY/NPZ/EDF/PhysioNet WFDB16 loader + NaN packet-dropout guard. |
 | `guardian_angel_vector_fleet.py` | Batch-vectorized `(N, T, C)` pure-NumPy fleet engine (1,000–10,000+ streams). |
 | `guardian_angel_army.py` | 4-tier hierarchical command bus (43 divisions / 242 channels) + ceiling test. |
-| `benchmark_v25_ironclad.py` | Reproducible blind, adversarial, SNR, startup-contamination, and null-control benchmark. |
+| `benchmarks/benchmark_v25_ironclad.py` | Reproducible blind, adversarial, SNR, startup-contamination, and null-control benchmark. |
 | `run_all_self_tests.py` | Runs the complete core and full self-test suite. |
 | `guardian_angel_horolog_bridge.py` | Optional bridge to public [Horolog-312](https://github.com/hugstr33s-art/horolog-312) (never required). |
 
