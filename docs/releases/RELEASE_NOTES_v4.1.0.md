@@ -31,4 +31,4 @@
 ### 4. Suite Sync & Verification Floor
 - Synced `README.md`, `guardian_angel_suite.py`, and `run_all_self_tests.py` to `v4.1.0`.
 - `python guardian_angel_suite.py --self-test-all`: **16/16 PASS** (including `BabyHorologBattlegroup`, electrodecremental vs quiet-sleep test, and Lumen's Tick-0 regressions).
-- `python test_full_system_gauntlet.py`: **7/7 suites / 8,242 checks PASS**.
+- `python tests/test_full_system_gauntlet.py`: **7/7 suites / 8,242 checks PASS**.

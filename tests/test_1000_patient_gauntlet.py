@@ -20,9 +20,15 @@ BabyHorologBattlegroup v4.6.0:
  10. 100 Extreme Chaos & Edge-Case Patients (64/128/250/256/500 Hz, 1..23 ch, t=0 seizing,
      0.1x..50x gain, NaN/Inf injection — verifies strict finiteness & zero crashes)
 """
+import sys
 import time
 import warnings
+from pathlib import Path
+
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from guardian_angel_pediatric_core import NeonatalSeizureGuardian
 from guardian_angel_baby_horolog import BabyHorologBattlegroup

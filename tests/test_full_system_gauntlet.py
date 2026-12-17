@@ -28,6 +28,9 @@ from typing import Dict, List
 
 import numpy as np
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 from guardian_angel_domain_bus import (
     DEFAULT_LIFE_SAFETY_BOUNDS,
     DomainSpec,
@@ -50,8 +53,6 @@ from guardian_angel_legion import LEGION_DIVISIONS
 from guardian_angel_grand_legion import GRAND_LEGION_DIVISIONS
 from guardian_angel_army import MultiHorologCommand
 from guardian_angel_vector_fleet import VectorizedAngelFleet
-
-ROOT = Path(__file__).resolve().parent
 
 
 def suite_1_all_divisions_hostile() -> int:

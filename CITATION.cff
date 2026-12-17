@@ -1,9 +1,9 @@
 cff-version: 1.2.0
-title: "Guardian-Angel v2.0.0 Research Suite (Standalone Signal Integrity + Chronostic Astrarium v2.3 / v4 Helic + Watchmaker v9.2)"
+title: "Guardian-Angel v5.1.0 Research Suite"
 message: "If you use the Guardian-Angel Research Suite in your work, please cite this repository."
 type: software
-version: "2.5.0"
-date-released: "2026-12-16"
+version: "5.1.0"
+date-released: "2026-12-17"
 authors:
   - family-names: Kelley
     given-names: Christopher Daniel

@@ -20,12 +20,17 @@ from __future__ import annotations
 import csv
 import json
 import os
+import sys
 from pathlib import Path
 import time
 import tracemalloc
 from typing import Dict, List
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from guardian_angel_army import ARMY_ALL_DIVISIONS, GuardianAngelArmy
 from guardian_angel_domain_bus import DomainSpec, UniversalDomainMonitor
@@ -305,7 +310,9 @@ def main() -> None:
         "test_2_real_skab_v27": r2,
         "test_3_vector_fleet_10k_100step": r3,
     }
-    Path("benchmark_v27_long_horizon_results.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    (Path(__file__).resolve().parent / "benchmark_v27_long_horizon_results.json").write_text(
+        json.dumps(out, indent=2), encoding="utf-8"
+    )
     print(f"\n=== ALL 3 LONG-HORIZON ARMY BENCHMARKS COMPLETE in {out['elapsed_sec']}s ===", flush=True)
 
 

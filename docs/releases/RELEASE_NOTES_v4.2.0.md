@@ -27,4 +27,4 @@
 
 ### Verification Floor
 - `python guardian_angel_suite.py --self-test-all`: **16/16 PASS** (including `BabyHorologBattlegroup`, electrodecremental vs. quiet-sleep test, and Lumen's two Tick-0 regressions).
-- `python test_full_system_gauntlet.py`: **7/7 suites / 8,242 checks PASS**.
+- `python tests/test_full_system_gauntlet.py`: **7/7 suites / 8,242 checks PASS**.
