@@ -8,6 +8,8 @@
 
 ---
 
+> **Repository map:** [`REPOSITORY_MAP.md`](REPOSITORY_MAP.md) identifies the v5.1.0 suite entry point, subtools, test runners, benchmarks, and release-note history.
+
 ## What's New in v5.1.0 — 8/8 Blind-Verified Archangel Edition
 
 *Credited to Christopher Daniel Kelley & Soren (with Lumen's Tick-0 & polarity-inversion regressions preserved in the verification floor).*
