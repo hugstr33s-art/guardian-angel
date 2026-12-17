@@ -15,7 +15,8 @@ to the whole repository.
 | `guardian_angel_*.py` | Current suite modules: orchestration, signal integrity, domains, and monitors |
 | `subtools/` | Standalone Breath-Watch, Heart-Watch, Night-Watch, and open-source research tools |
 | `run_all_self_tests.py`, `test_*.py` | Self-test and integration/gauntlet runners |
-| `benchmark_*.py`, `benchmark_*_results.json` | Research benchmark scripts and recorded results |
+| `benchmarks/` | Research benchmark scripts |
+| `benchmarks/results/` | Recorded benchmark output snapshots |
 | `RELEASE_NOTES_v*.md` | Release history; latest is `RELEASE_NOTES_v5.1.0.md` |
 | `docs/` | User manuals and project documentation |
 | `wm_compact.py` | Compact Watchmaker compatibility interface |
